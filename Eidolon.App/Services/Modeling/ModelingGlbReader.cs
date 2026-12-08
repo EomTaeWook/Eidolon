@@ -9,7 +9,7 @@ namespace Eidolon.App.Services.Modeling
         internal const int VertexComponentCount = 9;
         private const int MaximumFileBytes = 128 * 1024 * 1024;
         private const int MaximumJsonBytes = 8 * 1024 * 1024;
-        private const int MaximumDrawVertices = 1_500_000;
+        private const int MaximumDrawVertices = 3_000_000;
         private const int MaximumSceneEntries = 8192;
         private const int MaximumNodeDepth = 64;
         private const float MaximumCoordinate = 1e12f;

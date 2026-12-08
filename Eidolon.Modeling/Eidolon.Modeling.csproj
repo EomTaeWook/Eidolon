@@ -7,7 +7,6 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Resources/ModelingKit.py" LogicalName="Eidolon.Modeling.ModelingKit.py" />
     <EmbeddedResource Include="Resources/ModelingInstructions.txt" LogicalName="Eidolon.Modeling.ModelingInstructions.txt" />
   </ItemGroup>
 </Project>

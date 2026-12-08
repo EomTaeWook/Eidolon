@@ -13,8 +13,7 @@ namespace Eidolon.App.ViewModels
 {
     public class ModelingViewModel : StudioPanelViewModel
     {
-        private readonly BlenderModelingService _blenderModelingService;
-        private readonly BlenderInstaller _blenderInstaller;
+        private readonly ModelingService _modelingService;
         private readonly CodexExecutableLocator _codexExecutableLocator;
         private readonly JobStore _jobStore;
         private readonly AssetImageLoader _assetImageLoader;
@@ -34,13 +33,12 @@ namespace Eidolon.App.ViewModels
         private bool _isListingWslDistributions;
         private CancellationTokenSource _wslStatusCancellationTokenSource;
         private Task _wslStatusTask = Task.CompletedTask;
-        private string _sourceBlendPath = string.Empty;
-        private string _partsBlendPath = string.Empty;
-        private string _resultSourceBlendPath = string.Empty;
-        private string _resultPartsBlendPath = string.Empty;
+        private string _sourceProjectPath = string.Empty;
+        private string _partsProjectPath = string.Empty;
+        private string _resultSourceProjectPath = string.Empty;
+        private string _resultPartsProjectPath = string.Empty;
         private string _instructions = string.Empty;
         private decimal? _maximumTriangleCount = 0m;
-        private bool _showBlenderWindow;
         private ModelingAgent _selectedModelingAgent = ModelingAgent.Codex;
         private string _outputDirectory = string.Empty;
         private string _statusKey = "EidolonText774";
@@ -524,25 +522,25 @@ namespace Eidolon.App.ViewModels
             private set;
         }
 
-        public AsyncCommand PickBlendCommand
+        public AsyncCommand PickProjectCommand
         {
             get;
             private set;
         }
 
-        public AsyncCommand ClearBlendCommand
+        public AsyncCommand ClearProjectCommand
         {
             get;
             private set;
         }
 
-        public AsyncCommand PickPartsBlendCommand
+        public AsyncCommand PickPartsProjectCommand
         {
             get;
             private set;
         }
 
-        public AsyncCommand ClearPartsBlendCommand
+        public AsyncCommand ClearPartsProjectCommand
         {
             get;
             private set;
@@ -572,7 +570,7 @@ namespace Eidolon.App.ViewModels
             private set;
         }
 
-        public AsyncCommand SaveBlendCommand
+        public AsyncCommand SaveProjectCommand
         {
             get;
             private set;
@@ -584,10 +582,9 @@ namespace Eidolon.App.ViewModels
             private set;
         }
 
-        public ModelingViewModel(StudioSession session, StudioNavigationViewModel navigation, StudioWorkPresenter work, StringHelper strings, DesktopDialogs dialogs, BlenderModelingService blenderModelingService, BlenderInstaller blenderInstaller, CodexExecutableLocator codexExecutableLocator, JobStore jobStore, AssetImageLoader assetImageLoader, ModelingAgentStatusChecker agentStatusChecker) : base(session, navigation, work, strings, dialogs)
+        public ModelingViewModel(StudioSession session, StudioNavigationViewModel navigation, StudioWorkPresenter work, StringHelper strings, DesktopDialogs dialogs, ModelingService modelingService, CodexExecutableLocator codexExecutableLocator, JobStore jobStore, AssetImageLoader assetImageLoader, ModelingAgentStatusChecker agentStatusChecker) : base(session, navigation, work, strings, dialogs)
         {
-            _blenderModelingService = blenderModelingService;
-            _blenderInstaller = blenderInstaller;
+            _modelingService = modelingService;
             _codexExecutableLocator = codexExecutableLocator;
             _jobStore = jobStore;
             _assetImageLoader = assetImageLoader;
@@ -697,28 +694,28 @@ namespace Eidolon.App.ViewModels
                 await LoadCollectionAsync();
             }, () => Session.CanEditGenerationInputs, OnCommandError);
             _commands.Add(SelectCollectionCommand);
-            PickBlendCommand = Command(PickBlendAsync, () => Session.CanEditGenerationInputs);
-            ClearBlendCommand = Command(() =>
+            PickProjectCommand = Command(PickProjectAsync, () => Session.CanEditGenerationInputs);
+            ClearProjectCommand = Command(() =>
             {
-                SourceBlendPath = string.Empty;
+                SourceProjectPath = string.Empty;
                 return Task.CompletedTask;
             }, () => Session.CanEditGenerationInputs);
-            PickPartsBlendCommand = Command(PickPartsBlendAsync, () => Session.CanEditGenerationInputs);
-            ClearPartsBlendCommand = Command(() =>
+            PickPartsProjectCommand = Command(PickPartsProjectAsync, () => Session.CanEditGenerationInputs);
+            ClearPartsProjectCommand = Command(() =>
             {
-                PartsBlendPath = string.Empty;
+                PartsProjectPath = string.Empty;
                 return Task.CompletedTask;
             }, () => Session.CanEditGenerationInputs);
             ModelCommand = Command(QueueModelingAsync, () => CanModel);
             CancelModelingCommand = Command(() => _work.CancelCurrentAsync(_activeRequestTitle), () => IsModeling);
             ContinueResultCommand = Command(() =>
             {
-                SourceBlendPath = BlendPath;
+                SourceProjectPath = ProjectPath;
                 return Task.CompletedTask;
             }, () => CanContinue);
             OpenResultCommand = Command(() => _dialogs.OpenFolderAsync(OutputDirectory), () => CanOpenResult);
-            SaveBlendCommand = Command(() => _dialogs.ExportModelingFileAsync(BlendPath, _resultSourceBlendPath, _resultPartsBlendPath), () => CanContinue);
-            SaveGlbCommand = Command(() => _dialogs.ExportModelingFileAsync(GlbPath, _resultSourceBlendPath, _resultPartsBlendPath), () => CanSaveGlb);
+            SaveProjectCommand = Command(() => _dialogs.ExportModelingFileAsync(ProjectPath, _resultSourceProjectPath, _resultPartsProjectPath), () => CanContinue);
+            SaveGlbCommand = Command(() => _dialogs.ExportModelingFileAsync(GlbPath, _resultSourceProjectPath, _resultPartsProjectPath), () => CanSaveGlb);
         }
 
         public string ReferencePath
@@ -767,57 +764,57 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        public string SourceBlendPath
+        public string SourceProjectPath
         {
             get
             {
-                return _sourceBlendPath;
+                return _sourceProjectPath;
             }
             private set
             {
-                if (Set(ref _sourceBlendPath, value) == true)
+                if (Set(ref _sourceProjectPath, value) == true)
                 {
                     RefreshCommands();
                 }
             }
         }
 
-        public string SourceBlendFileName
+        public string SourceProjectFileName
         {
             get
             {
-                return Path.GetFileName(SourceBlendPath);
+                return Path.GetFileName(SourceProjectPath);
             }
         }
 
-        public string PartsBlendPath
+        public string PartsProjectPath
         {
             get
             {
-                return _partsBlendPath;
+                return _partsProjectPath;
             }
             private set
             {
-                if (Set(ref _partsBlendPath, value) == true)
+                if (Set(ref _partsProjectPath, value) == true)
                 {
                     RefreshCommands();
                 }
             }
         }
 
-        public string PartsBlendFileName
+        public string PartsProjectFileName
         {
             get
             {
-                return Path.GetFileName(PartsBlendPath);
+                return Path.GetFileName(PartsProjectPath);
             }
         }
 
-        public bool HasPartsBlendPath
+        public bool HasPartsProjectPath
         {
             get
             {
-                return string.IsNullOrWhiteSpace(PartsBlendPath) == false;
+                return string.IsNullOrWhiteSpace(PartsProjectPath) == false;
             }
         }
 
@@ -825,31 +822,31 @@ namespace Eidolon.App.ViewModels
         {
             get
             {
-                if (HasSourceBlendPath == true)
+                if (HasSourceProjectPath == true)
                 {
                     return true;
                 }
-                return HasPartsBlendPath;
+                return HasPartsProjectPath;
             }
         }
 
-        public bool HasSourceBlendPath
+        public bool HasSourceProjectPath
         {
             get
             {
-                return string.IsNullOrWhiteSpace(SourceBlendPath) == false;
+                return string.IsNullOrWhiteSpace(SourceProjectPath) == false;
             }
         }
 
-        public string SourceBlendTargetCaption
+        public string SourceProjectTargetCaption
         {
             get
             {
-                if (HasSourceBlendPath == false)
+                if (HasSourceProjectPath == false)
                 {
                     return string.Empty;
                 }
-                return _strings.Format("EidolonText826", SourceBlendFileName);
+                return _strings.Format("EidolonText826", SourceProjectFileName);
             }
         }
 
@@ -857,31 +854,11 @@ namespace Eidolon.App.ViewModels
         {
             get
             {
-                if (HasSourceBlendPath == true)
+                if (HasSourceProjectPath == true)
                 {
                     return _strings.GetString("EidolonText827");
                 }
                 return _strings.GetString("EidolonText752");
-            }
-        }
-
-        public bool HasBlenderExecutablePath
-        {
-            get
-            {
-                return string.IsNullOrWhiteSpace(BlenderExecutablePath) == false;
-            }
-        }
-
-        public bool ShowBlenderWindow
-        {
-            get
-            {
-                return _showBlenderWindow;
-            }
-            set
-            {
-                Set(ref _showBlenderWindow, value);
             }
         }
 
@@ -952,7 +929,7 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        public string BlendPath
+        public string ProjectPath
         {
             get
             {
@@ -960,7 +937,7 @@ namespace Eidolon.App.ViewModels
                 {
                     return string.Empty;
                 }
-                return _result.BlendPath;
+                return _result.ProjectPath;
             }
         }
 
@@ -1005,7 +982,7 @@ namespace Eidolon.App.ViewModels
                 {
                     return false;
                 }
-                return File.Exists(BlendPath);
+                return File.Exists(ProjectPath);
             }
         }
 
@@ -1030,51 +1007,6 @@ namespace Eidolon.App.ViewModels
                     return false;
                 }
                 return Directory.Exists(OutputDirectory);
-            }
-        }
-
-        public string BlenderExecutablePath
-        {
-            get
-            {
-                string installDirectory = Session.Settings.InstallDirectory;
-                if (string.IsNullOrWhiteSpace(installDirectory) == true)
-                {
-                    return string.Empty;
-                }
-                installDirectory = installDirectory.Trim();
-                if (Path.IsPathFullyQualified(installDirectory) == false)
-                {
-                    return string.Empty;
-                }
-                try
-                {
-                    return _blenderInstaller.GetInstalledExecutable(installDirectory);
-                }
-                catch (ArgumentException)
-                {
-                    return string.Empty;
-                }
-                catch (IOException)
-                {
-                    return string.Empty;
-                }
-                catch (NotSupportedException)
-                {
-                    return string.Empty;
-                }
-            }
-        }
-
-        public bool NeedsBlenderInstallation
-        {
-            get
-            {
-                if (BlenderInstaller.IsPlatformSupported == false)
-                {
-                    return false;
-                }
-                return string.IsNullOrEmpty(BlenderExecutablePath);
             }
         }
 
@@ -1116,21 +1048,13 @@ namespace Eidolon.App.ViewModels
                 {
                     return _strings.GetString("EidolonText806");
                 }
-                if (BlenderInstaller.IsPlatformSupported == false)
-                {
-                    return _strings.GetString("EidolonText769");
-                }
-                if (NeedsBlenderInstallation == true)
-                {
-                    return _strings.GetString("EidolonText745");
-                }
                 if (File.Exists(_checkedAgentExecutablePath) == false)
                 {
                     return _strings.GetString("EidolonText813");
                 }
-                if (HasPartsBlendPath == true)
+                if (HasPartsProjectPath == true)
                 {
-                    if (File.Exists(PartsBlendPath) == false)
+                    if (File.Exists(PartsProjectPath) == false)
                     {
                         return _strings.GetString("EidolonText834");
                     }
@@ -1139,7 +1063,7 @@ namespace Eidolon.App.ViewModels
                         return _strings.GetString("EidolonText833");
                     }
                 }
-                if (HasSourceBlendPath == true)
+                if (HasSourceProjectPath == true)
                 {
                     if (string.IsNullOrWhiteSpace(Instructions) == true)
                     {
@@ -1159,11 +1083,11 @@ namespace Eidolon.App.ViewModels
                 {
                     return _strings.GetString("EidolonText788");
                 }
-                if (string.IsNullOrWhiteSpace(SourceBlendPath) == false)
+                if (string.IsNullOrWhiteSpace(SourceProjectPath) == false)
                 {
                     return string.Empty;
                 }
-                if (HasPartsBlendPath == true)
+                if (HasPartsProjectPath == true)
                 {
                     return string.Empty;
                 }
@@ -1356,9 +1280,9 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        private async Task PickBlendAsync()
+        private async Task PickProjectAsync()
         {
-            string scenePath = await _dialogs.PickBlendFileAsync();
+            string scenePath = await _dialogs.PickProjectFileAsync();
             if (string.IsNullOrWhiteSpace(scenePath) == true)
             {
                 return;
@@ -1367,12 +1291,12 @@ namespace Eidolon.App.ViewModels
             {
                 return;
             }
-            SourceBlendPath = scenePath;
+            SourceProjectPath = ValidateModelingInputPath(scenePath, ModelingService.ProjectExtension);
         }
 
-        private async Task PickPartsBlendAsync()
+        private async Task PickPartsProjectAsync()
         {
-            string partsPath = await _dialogs.PickBlendFileAsync("EidolonText832");
+            string partsPath = await _dialogs.PickProjectFileAsync("EidolonText832");
             if (string.IsNullOrWhiteSpace(partsPath) == true)
             {
                 return;
@@ -1381,7 +1305,7 @@ namespace Eidolon.App.ViewModels
             {
                 return;
             }
-            PartsBlendPath = ValidateModelingInputPath(partsPath, ".blend");
+            PartsProjectPath = ValidateModelingInputPath(partsPath, ModelingService.ProjectExtension);
         }
 
         public Task RefreshCollectionsAsync()
@@ -1603,7 +1527,6 @@ namespace Eidolon.App.ViewModels
             }
             string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
             int maximumTriangleCount = decimal.ToInt32(MaximumTriangleCount.GetValueOrDefault());
-            bool showBlenderWindow = ShowBlenderWindow;
             ModelingAgent agent = SelectedModelingAgent;
             string agentExecutablePath = _checkedAgentExecutablePath;
             string agentModel = string.Empty;
@@ -1616,27 +1539,18 @@ namespace Eidolon.App.ViewModels
             {
                 instructions = Instructions.Trim();
             }
-            ModelingInput input = new ModelingInput(agentExecutablePath, agentModel, BlenderExecutablePath, outputDirectory, SourceBlendPath, instructions, references, maximumTriangleCount, showBlenderWindow, agent, PartsBlendPath, Session.Settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(agentExecutablePath, agentModel, outputDirectory, SourceProjectPath, instructions, references, maximumTriangleCount, agent, PartsProjectPath, Session.Settings.InstallDirectory);
             EnqueueModelingInput(input, false);
             return Task.CompletedTask;
         }
 
-        internal async Task<string> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceBlendPath, int maximumTriangleCount, CancellationToken cancellationToken)
+        internal async Task<string> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
         {
             EnsureModelingCanQueue(cancellationToken);
             DesktopSettings settings = Session.Settings.Copy();
-            string blenderExecutablePath = BlenderExecutablePath;
-            if (BlenderInstaller.IsPlatformSupported == false)
-            {
-                throw new InvalidOperationException(_strings.GetString("EidolonText769"));
-            }
-            if (File.Exists(blenderExecutablePath) == false)
-            {
-                throw new InvalidOperationException(_strings.GetString("EidolonText745"));
-            }
             string capturedInstructions = instructions ?? string.Empty;
             capturedInstructions = capturedInstructions.Trim();
-            string capturedSourceBlendPath = sourceBlendPath ?? string.Empty;
+            string capturedSourceProjectPath = sourceProjectPath ?? string.Empty;
             ModelingReference[] capturedReferences = references.ToArray();
             ArgumentOutOfRangeException.ThrowIfNegative(maximumTriangleCount);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumTriangleCount, 1000000);
@@ -1644,22 +1558,22 @@ namespace Eidolon.App.ViewModels
             {
                 throw new ArgumentException("instructions must not exceed 16000 characters.");
             }
-            if (string.IsNullOrWhiteSpace(capturedSourceBlendPath) == false)
+            if (string.IsNullOrWhiteSpace(capturedSourceProjectPath) == false)
             {
                 if (string.IsNullOrWhiteSpace(capturedInstructions) == true)
                 {
-                    throw new ArgumentException("Editing a source_blend_path requires instructions.");
+                    throw new ArgumentException("Editing a source_project_path requires instructions.");
                 }
             }
             else if (capturedReferences.Length == 0)
             {
-                throw new ArgumentException("A reference image or source_blend_path is required.");
+                throw new ArgumentException("A reference image or source_project_path is required.");
             }
             List<ModelingReference> validatedReferences = await Task.Run(() =>
             {
-                if (string.IsNullOrWhiteSpace(capturedSourceBlendPath) == false)
+                if (string.IsNullOrWhiteSpace(capturedSourceProjectPath) == false)
                 {
-                    capturedSourceBlendPath = ValidateModelingInputPath(capturedSourceBlendPath, ".blend");
+                    capturedSourceProjectPath = ValidateModelingInputPath(capturedSourceProjectPath, ModelingService.ProjectExtension);
                 }
                 List<ModelingReference> validated = new List<ModelingReference>();
                 foreach (ModelingReference reference in capturedReferences)
@@ -1690,7 +1604,7 @@ namespace Eidolon.App.ViewModels
             }
             EnsureModelingCanQueue(cancellationToken);
             string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
-            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, blenderExecutablePath, outputDirectory, capturedSourceBlendPath, capturedInstructions, validatedReferences, maximumTriangleCount, false, ModelingAgent.Codex, engineInstallDirectory: settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, outputDirectory, capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, engineInstallDirectory: settings.InstallDirectory);
             return EnqueueModelingInput(input, true);
         }
 
@@ -1734,7 +1648,7 @@ namespace Eidolon.App.ViewModels
             {
                 if (extension != requiredExtension)
                 {
-                    throw new ArgumentException("The modeling input must identify a .blend file.");
+                    throw new ArgumentException("The modeling input must identify an Eidolon modeling project.");
                 }
             }
             else
@@ -1802,8 +1716,8 @@ namespace Eidolon.App.ViewModels
             _activeRequestTitle = requestTitle;
             IsModeling = true;
             _result = null;
-            _resultSourceBlendPath = string.Empty;
-            _resultPartsBlendPath = string.Empty;
+            _resultSourceProjectPath = string.Empty;
+            _resultPartsProjectPath = string.Empty;
             OutputDirectory = input.OutputDirectory;
             SetStage("EidolonText757");
             RefreshResult();
@@ -1832,15 +1746,15 @@ namespace Eidolon.App.ViewModels
             });
             try
             {
-                ModelingResult result = await _blenderModelingService.ModelAsync(input, progress, cancellationToken);
+                ModelingResult result = await _modelingService.ModelAsync(input, progress, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Session.IsClosing == true)
                 {
                     return;
                 }
                 _result = result;
-                _resultSourceBlendPath = input.SourceBlendPath;
-                _resultPartsBlendPath = input.PartsBlendPath;
+                _resultSourceProjectPath = input.SourceProjectPath;
+                _resultPartsProjectPath = input.PartsProjectPath;
                 OutputDirectory = result.DirectoryPath;
                 SetStage("EidolonText761");
                 Session.Indeterminate = false;
@@ -1885,7 +1799,7 @@ namespace Eidolon.App.ViewModels
         {
             Raise(nameof(TriangleCountCaption));
             Raise(nameof(HasTriangleCountCaption));
-            Raise(nameof(BlendPath));
+            Raise(nameof(ProjectPath));
             Raise(nameof(GlbPath));
             RefreshCommands();
         }
@@ -2237,7 +2151,7 @@ namespace Eidolon.App.ViewModels
         {
             if (agent == ModelingAgent.Claude)
             {
-                return BlenderModelingService.FindClaudeExecutable();
+                return ModelingService.FindClaudeExecutable();
             }
             return _codexExecutableLocator.Find(configuredPath);
         }
@@ -2342,14 +2256,13 @@ namespace Eidolon.App.ViewModels
             Raise(nameof(AgentGuidanceLabel));
             Raise(nameof(AgentGuidanceUrl));
             Raise(nameof(CollectionPageCaption));
-            Raise(nameof(SourceBlendFileName));
-            Raise(nameof(SourceBlendTargetCaption));
+            Raise(nameof(SourceProjectFileName));
+            Raise(nameof(SourceProjectTargetCaption));
             Raise(nameof(ModelingSubmitCaption));
-            Raise(nameof(HasSourceBlendPath));
-            Raise(nameof(HasPartsBlendPath));
-            Raise(nameof(PartsBlendFileName));
+            Raise(nameof(HasSourceProjectPath));
+            Raise(nameof(HasPartsProjectPath));
+            Raise(nameof(PartsProjectFileName));
             Raise(nameof(NeedsModelingInstructions));
-            Raise(nameof(HasBlenderExecutablePath));
             Raise(nameof(ReferencePath));
             Raise(nameof(ReferenceCaption));
             Raise(nameof(InputIssue));
@@ -2358,8 +2271,6 @@ namespace Eidolon.App.ViewModels
             Raise(nameof(CanContinue));
             Raise(nameof(CanSaveGlb));
             Raise(nameof(CanOpenResult));
-            Raise(nameof(BlenderExecutablePath));
-            Raise(nameof(NeedsBlenderInstallation));
             base.RefreshCommands();
         }
 

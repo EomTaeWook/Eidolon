@@ -142,34 +142,22 @@
           </TabControl>
           <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,4" />
           <TextBlock Text="{DynamicResource EidolonText748}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <Border Background="{DynamicResource BadgeBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="8" Padding="12" IsVisible="{Binding HasSourceBlendPath}">
-            <TextBlock Text="{Binding SourceBlendTargetCaption}" ToolTip.Tip="{Binding SourceBlendPath}" Foreground="{DynamicResource TextBrush}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+          <Border Background="{DynamicResource BadgeBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="8" Padding="12" IsVisible="{Binding HasSourceProjectPath}">
+            <TextBlock Text="{Binding SourceProjectTargetCaption}" ToolTip.Tip="{Binding SourceProjectPath}" Foreground="{DynamicResource TextBrush}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
           </Border>
           <WrapPanel>
-            <Button Content="{DynamicResource EidolonText749}" Command="{Binding PickBlendCommand}" Margin="0,0,8,8" />
-            <Button Content="{DynamicResource EidolonText772}" Command="{Binding ClearBlendCommand}" Margin="0,0,0,8" IsVisible="{Binding HasSourceBlendPath}" />
+            <Button Content="{DynamicResource EidolonText749}" Command="{Binding PickProjectCommand}" Margin="0,0,8,8" />
+            <Button Content="{DynamicResource EidolonText772}" Command="{Binding ClearProjectCommand}" Margin="0,0,0,8" IsVisible="{Binding HasSourceProjectPath}" />
           </WrapPanel>
           <TextBlock Text="{DynamicResource EidolonText831}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding PartsBlendFileName}" ToolTip.Tip="{Binding PartsBlendPath}" IsVisible="{Binding HasPartsBlendPath}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding PartsProjectFileName}" ToolTip.Tip="{Binding PartsProjectPath}" IsVisible="{Binding HasPartsProjectPath}" TextTrimming="CharacterEllipsis" />
           <WrapPanel>
-            <Button Content="{DynamicResource EidolonText832}" Command="{Binding PickPartsBlendCommand}" Margin="0,0,8,8" />
-            <Button Content="{DynamicResource EidolonText772}" Command="{Binding ClearPartsBlendCommand}" Margin="0,0,0,8" IsVisible="{Binding HasPartsBlendPath}" />
+            <Button Content="{DynamicResource EidolonText832}" Command="{Binding PickPartsProjectCommand}" Margin="0,0,8,8" />
+            <Button Content="{DynamicResource EidolonText772}" Command="{Binding ClearPartsProjectCommand}" Margin="0,0,0,8" IsVisible="{Binding HasPartsProjectPath}" />
           </WrapPanel>
           <TextBlock Text="{DynamicResource EidolonText786}" FontWeight="SemiBold" TextWrapping="Wrap" />
           <NumericUpDown Value="{Binding MaximumTriangleCount, Mode=TwoWay}" Minimum="0" Maximum="1000000" Increment="1" FormatString="0" HorizontalAlignment="Stretch" />
           <TextBlock Text="{DynamicResource EidolonText787}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-          <CheckBox IsChecked="{Binding ShowBlenderWindow, Mode=TwoWay}" FontSize="12">
-            <TextBlock Text="{DynamicResource EidolonText791}" TextWrapping="Wrap" />
-          </CheckBox>
-          <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,4" />
-          <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsVisible="{Binding HasBlenderExecutablePath}">
-            <Expander.Header>
-              <TextBlock Text="{DynamicResource EidolonText768}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-            </Expander.Header>
-            <StackPanel Spacing="8" Margin="0,8,0,0">
-              <SelectableTextBlock Text="{Binding BlenderExecutablePath}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
-            </StackPanel>
-          </Expander>
         </StackPanel>
       </ScrollViewer>
     </Border>
@@ -199,7 +187,7 @@
           <TextBlock Text="{Binding TriangleCountCaption}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasTriangleCountCaption}" />
           <SelectableTextBlock Text="{Binding OutputDirectory}" ToolTip.Tip="{Binding OutputDirectory}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" IsVisible="{Binding CanOpenResult}" />
           <WrapPanel>
-            <Button Content="{DynamicResource EidolonText776}" Command="{Binding SaveBlendCommand}" ToolTip.Tip="{Binding BlendPath}" IsVisible="{Binding CanContinue}" Margin="0,0,8,0" />
+            <Button Content="{DynamicResource EidolonText776}" Command="{Binding SaveProjectCommand}" ToolTip.Tip="{Binding ProjectPath}" IsVisible="{Binding CanContinue}" Margin="0,0,8,0" />
             <Button Content="{DynamicResource EidolonText777}" Command="{Binding SaveGlbCommand}" ToolTip.Tip="{Binding GlbPath}" IsVisible="{Binding CanSaveGlb}" Margin="0,0,8,0" />
             <Button Content="{DynamicResource EidolonText756}" Command="{Binding OpenResultCommand}" IsVisible="{Binding CanOpenResult}" />
           </WrapPanel>
@@ -221,7 +209,6 @@
         <StackPanel Spacing="4">
           <TextBlock Text="{Binding StageCaption}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
           <TextBlock Text="{Binding InputIssue}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasInputIssue}" />
-          <Button Content="{DynamicResource EidolonText593}" Command="{Binding Navigation.ShowBlenderSettingsCommand}" HorizontalAlignment="Left" IsVisible="{Binding NeedsBlenderInstallation}" />
         </StackPanel>
         <views:PendingWorkView DataContext="{Binding Session}" />
       </StackPanel>

@@ -2,15 +2,13 @@ namespace Eidolon.Modeling
 {
     public class ModelingProcessRequest
     {
-        public ModelingProcessRequest(string executable, IReadOnlyList<string> arguments, string workingDirectory, string logPath, string standardInput, bool showWindow = false, Action<string> standardOutputReceived = null)
+        public ModelingProcessRequest(string executable, IReadOnlyList<string> arguments, string workingDirectory, string logPath, string standardInput)
         {
             Executable = executable;
             Arguments = arguments;
             WorkingDirectory = workingDirectory;
             LogPath = logPath;
             StandardInput = standardInput;
-            ShowWindow = showWindow;
-            StandardOutputReceived = standardOutputReceived;
         }
 
         public string Executable
@@ -38,14 +36,5 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public bool ShowWindow
-        {
-            get;
-        }
-
-        public Action<string> StandardOutputReceived
-        {
-            get;
-        }
     }
 }

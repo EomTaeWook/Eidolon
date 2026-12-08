@@ -121,13 +121,13 @@ namespace Eidolon.App.Services
             }
         }
 
-        public async Task<string> PickBlendFileAsync(string titleKey = "EidolonText749")
+        public async Task<string> PickProjectFileAsync(string titleKey = "EidolonText749")
         {
             IReadOnlyList<IStorageFile> files = await _desktop.MainWindow.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = _strings.GetString(titleKey),
                 AllowMultiple = false,
-                FileTypeFilter = new[] { new FilePickerFileType("Blender") { Patterns = new[] { "*.blend" } } }
+                FileTypeFilter = new[] { new FilePickerFileType("Eidolon 3D") { Patterns = new[] { "*" + Eidolon.Modeling.ModelingService.ProjectExtension } } }
             });
             if (files.Count == 0)
             {

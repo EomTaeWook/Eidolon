@@ -190,40 +190,6 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Classes="engineTool" Header="Blender">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
-          <Border Classes="card" Padding="16" Margin="0,8,16,16" VerticalAlignment="Top">
-            <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBlock Text="{Binding BlenderStatus}" Classes="muted" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Panel Grid.Column="1" VerticalAlignment="Center">
-                  <Button Content="{DynamicResource EidolonText741}" Command="{Binding InstallBlenderCommand}" Classes="primary" IsVisible="{Binding CanInstallBlender}" />
-                  <Panel IsVisible="{Binding BlenderExecutablePath, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
-                    <Button Content="{DynamicResource EidolonText162}" Command="{Binding OpenBlenderDirectoryCommand}" Classes="folderAction" IsVisible="{ReflectionBinding $self.IsEffectivelyEnabled}" />
-                  </Panel>
-                </Panel>
-              </Grid>
-              <Expander Header="{DynamicResource EidolonText416}" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="8" Margin="0,8,0,0">
-                  <TextBlock Text="{Binding BlenderVersion}" Classes="muted" FontSize="12" IsVisible="{Binding BlenderVersion, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBlock Text="{DynamicResource EidolonText742}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding BlenderInstallDirectory, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
-                    <TextBlock Text="{DynamicResource EidolonText767}" Classes="muted" FontSize="12" />
-                    <SelectableTextBlock Grid.Column="1" Text="{Binding BlenderInstallDirectory}" FontSize="12" TextWrapping="Wrap" />
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding BlenderExecutablePath, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
-                    <TextBlock Text="{DynamicResource EidolonText768}" Classes="muted" FontSize="12" />
-                    <SelectableTextBlock Grid.Column="1" Text="{Binding BlenderExecutablePath}" FontSize="12" TextWrapping="Wrap" />
-                  </Grid>
-                  <Panel IsVisible="{Binding BlenderExecutablePath, Converter={x:Static converters:StringConverters.IsNullOrEmpty}}">
-                    <Button Content="{DynamicResource EidolonText162}" Command="{Binding OpenBlenderDirectoryCommand}" Classes="folderAction" HorizontalAlignment="Left" IsVisible="{ReflectionBinding $self.IsEffectivelyEnabled}" />
-                  </Panel>
-                </StackPanel>
-              </Expander>
-            </StackPanel>
-          </Border>
-        </ScrollViewer>
-      </TabItem>
       <TabItem Classes="engineTool" Header="{DynamicResource EidolonText712}">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
           <Border Classes="card" Padding="16" Margin="0,8,16,16" VerticalAlignment="Top">

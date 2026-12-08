@@ -2,21 +2,19 @@ namespace Eidolon.Modeling
 {
     public class ModelingInput
     {
-        public ModelingInput(string CodexExecutablePath, string CodexModel, string BlenderExecutablePath, string OutputDirectory, string SourceBlendPath, string Instructions, IReadOnlyList<ModelingReference> References, int maximumTriangleCount = 0, bool showBlenderWindow = false, ModelingAgent agent = ModelingAgent.Codex, string partsBlendPath = "", string engineInstallDirectory = "")
+        public ModelingInput(string codexExecutablePath, string codexModel, string outputDirectory, string sourceProjectPath, string instructions, IReadOnlyList<ModelingReference> references, int maximumTriangleCount = 0, ModelingAgent agent = ModelingAgent.Codex, string partsProjectPath = "", string engineInstallDirectory = "")
         {
             ArgumentOutOfRangeException.ThrowIfNegative(maximumTriangleCount);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumTriangleCount, 1_000_000);
-            this.CodexExecutablePath = CodexExecutablePath;
-            this.CodexModel = CodexModel;
-            this.BlenderExecutablePath = BlenderExecutablePath;
+            CodexExecutablePath = codexExecutablePath;
+            CodexModel = codexModel;
             EngineInstallDirectory = engineInstallDirectory;
-            this.OutputDirectory = OutputDirectory;
-            this.SourceBlendPath = SourceBlendPath;
-            PartsBlendPath = partsBlendPath;
-            this.Instructions = Instructions;
-            this.References = References.ToArray();
+            OutputDirectory = outputDirectory;
+            SourceProjectPath = sourceProjectPath ?? string.Empty;
+            PartsProjectPath = partsProjectPath ?? string.Empty;
+            Instructions = instructions;
+            References = references.ToArray();
             MaximumTriangleCount = maximumTriangleCount;
-            ShowBlenderWindow = showBlenderWindow;
             Agent = agent;
         }
 
@@ -26,11 +24,6 @@ namespace Eidolon.Modeling
         }
 
         public string CodexModel
-        {
-            get;
-        }
-
-        public string BlenderExecutablePath
         {
             get;
         }
@@ -45,12 +38,12 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public string SourceBlendPath
+        public string SourceProjectPath
         {
             get;
         }
 
-        public string PartsBlendPath
+        public string PartsProjectPath
         {
             get;
         }
@@ -66,11 +59,6 @@ namespace Eidolon.Modeling
         }
 
         public int MaximumTriangleCount
-        {
-            get;
-        }
-
-        public bool ShowBlenderWindow
         {
             get;
         }

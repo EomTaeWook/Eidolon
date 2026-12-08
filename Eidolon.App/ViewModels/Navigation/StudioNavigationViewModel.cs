@@ -12,11 +12,6 @@ namespace Eidolon.App.ViewModels
         public AsyncCommand ShowTrainingCommand { get; private set; }
         public AsyncCommand ShowGenerationEnvironmentCommand { get; private set; }
         public AsyncCommand ShowEngineSettingsCommand { get; private set; }
-        public AsyncCommand ShowBlenderSettingsCommand
-        {
-            get;
-            private set;
-        }
         public AsyncCommand ShowEngineCommand { get; private set; }
         public AsyncCommand ShowModelsCommand { get; private set; }
         public AsyncCommand ShowSettingsCommand { get; private set; }
@@ -179,7 +174,6 @@ namespace Eidolon.App.ViewModels
             ShowTrainingCommand = new AsyncCommand(() => NavigateAsync(2), () => true, onError);
             ShowGenerationEnvironmentCommand = new AsyncCommand(() => NavigateAsync(3), () => true, onError);
             ShowEngineSettingsCommand = new AsyncCommand(OpenEngineSettingsAsync, () => true, onError);
-            ShowBlenderSettingsCommand = new AsyncCommand(() => OpenEngineSettingsAsync(1), () => true, onError);
             ShowEngineCommand = ShowEngineSettingsCommand;
             ShowModelsCommand = new AsyncCommand(OpenModelsAsync, () => true, onError);
             ShowSettingsCommand = new AsyncCommand(() => NavigateAsync(4), () => true, onError);

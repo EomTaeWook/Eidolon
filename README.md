@@ -10,11 +10,11 @@ ComfyUI와 설치된 Codex 중 생성 방식을 선택하고, 공통 생성 지�
 
 | 운영체제 | 다운로드 |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.9-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.9/Eidolon-v1.0.9-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.9-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.9/Eidolon-v1.0.9-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.9-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.9/Eidolon-v1.0.9-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.10-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.10/Eidolon-v1.0.10-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.10-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.10/Eidolon-v1.0.10-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.10-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.10/Eidolon-v1.0.10-osx-x64.app.zip) |
 
-[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.9)
+[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.10)
 
 Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`을 쓰기 가능한 Applications 폴더로 옮긴 뒤 Finder에서 실행하세요. 별도 .NET 설치는 필요 없습니다. 맥 배포는 ad-hoc 서명이며 Apple 공증이 없어 최초 실행 시 시스템 설정의 개인정보 보호 및 보안에서 허용이 필요할 수 있습니다.
 
@@ -42,9 +42,11 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 
 ### 3D 모델링
 
-![3D 모델링 화면의 완성된 모델과 참고 이미지](Docs/images/modeling.png)
+![이전 버전의 3D 모델링 화면에서 확인한 완성 모델과 참고 이미지](Docs/images/modeling.png)
 
-완성된 3D 모델과 참고 이미지를 함께 확인합니다. 결과를 Blender 또는 GLB 파일로 저장하거나 이어서 수정할 수 있습니다.
+위 화면은 이전 릴리스에서 촬영했습니다.
+
+완성된 3D 모델과 참고 이미지를 함께 확인합니다. 결과를 Eidolon 3D 프로젝트 또는 GLB로 저장하고 프로젝트를 이어서 수정할 수 있습니다.
 
 ### LoRA 학습 준비
 
@@ -66,7 +68,7 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 - **이미지 생성·편집**: ComfyUI 또는 Codex, 참고 이미지 생성, 원본 이미지 편집, 투명 배경
 - **생성 결과**: 일반 이미지·다면도 필터, 다면도 묶음과 방향별 미리보기, 생성 조건 조회와 재사용, 개별 이미지 내보내기와 선택 삭제
 - **다면도**: 4방향 생성, 개별 재생성·교체, 미완성 이어 만들기, PNG·시트·좌표 JSON 내보내기
-- **3D 모델링**: 이미지·다면도에서 모델 생성, 기존 Blender 장면 수정, 3D 미리보기, 삼각형 상한과 Blender·GLB 저장
+- **3D 모델링**: 이미지·다면도에서 모델 생성, 기존 3D 프로젝트 수정, 3D 미리보기, 삼각형 상한과 프로젝트·GLB 저장
 - **모델·LoRA**: safetensors 폴더 조회, SD 1.5·SDXL 계열 관리, LoRA 선택과 트리거 자동 적용
 - **LoRA 학습**: 학습 데이터 자동 준비, 새 학습·이어 학습, 빠른 학습 설정, 취소와 예상 남은 시간
 - **작업 관리**: 공용 대기열, 실행 중 다음 요청 추가, 취소·대기 요청 비우기, 원본과 실행 로그 보존
@@ -100,9 +102,9 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 
 ### 3D 모델링
 
-1. **설정 → 엔진 → Blender**에서 Blender를 준비하고, 설치된 Codex CLI에 로그인합니다. 모델링은 생성 환경에서 저장한 GPT 실행 모델을 사용합니다.
-2. **3D 모델링**에서 참고 이미지 한 장이나 다면도를 선택합니다. 기존 모델을 고칠 때는 .blend 파일을 열고 바꿀 내용을 입력하거나, 결과에서 **이 모델 이어서 수정**을 선택합니다.
-3. 작업을 추가한 뒤 3D 미리보기와 실제 삼각형 수를 확인하고 Blender 또는 GLB 파일을 저장합니다. 수정 작업은 원본을 보존합니다.
+1. 설치된 Codex CLI에 로그인합니다. 3D 모델링 엔진은 Eidolon에 내장되어 있습니다. 모델링은 생성 환경에서 저장한 GPT 실행 모델을 사용합니다.
+2. **3D 모델링**에서 참고 이미지 한 장이나 다면도를 선택합니다. 기존 모델을 고칠 때는 .eidolon3d 프로젝트를 열고 바꿀 내용을 입력하거나, 결과에서 **이 모델 이어서 수정**을 선택합니다.
+3. 작업을 추가한 뒤 3D 미리보기와 실제 삼각형 수를 확인하고 3D 프로젝트 또는 GLB를 저장합니다. 수정 작업은 원본을 보존합니다.
 
 **모델링 노하우 (`ModelingNotes`)**: 반복해서 쓰는 모델링 방법을 Markdown으로 적어 두면 새 작업에서 참고합니다. **설정 → 엔진**의 설치 경로가 `D:\AI`라면 `D:\AI\ModelingNotes\표면디테일.md`처럼 폴더 바로 아래에 UTF-8 `.md` 파일을 넣으세요. 예를 들어 “눈과 입은 머리 표면을 따라 붙이고, 옆에서 들뜨지 않는지 확인한다”라고 적을 수 있습니다. 앱과 MCP에서 다음 작업부터 적용되며, 문서는 사용자가 직접 작성하고 관리합니다.
 

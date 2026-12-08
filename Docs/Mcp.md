@@ -337,17 +337,17 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 ### `eidolon_model_3d`
 
-모델링 UI의 `ModelingInput`과 같은 실행 연결로 공용 FIFO에 요청한다. UI 입력·선택이나 저장 설정을 임시 변경하지 않는다. 저장된 네이티브 GPT(Codex CLI) 실행 경로·모델과 Blender를 확인하며, Claude·WSL에서 모델링을 시작하지 않는다. 초기화·종료·유지 관리·예약 작업 때문에 접수할 수 없거나 설치·로그인을 확인하지 못하면 `accepted=true`를 반환하지 않는다.
+모델링 UI의 `ModelingInput`과 같은 실행 연결로 공용 FIFO에 요청한다. UI 입력·선택이나 저장 설정을 임시 변경하지 않는다. 저장된 네이티브 GPT(Codex CLI) 실행 경로·모델을 사용하며, Claude·WSL에서 모델링을 시작하지 않는다. 초기화·종료·유지 관리·예약 작업 때문에 접수할 수 없거나 Codex 설치·로그인을 확인하지 못하면 `accepted=true`를 반환하지 않는다.
 
 | 인자 | 계약 |
 | --- | --- |
-| `instructions` | 최대 16,000자. 원하는 형상·재질만 설명한다. Blender 파일 저장·GLB 내보내기·미리보기 렌더는 Eidolon이 자동 수행하므로 지시문에서 제외한다. 새 모델은 이미지가 있으면 생략 가능. `.blend` 수정은 공백이 아닌 설명 필수 |
+| `instructions` | 최대 16,000자. 원하는 형상·재질만 설명한다. 프로젝트 저장·GLB 내보내기·미리보기 렌더는 Eidolon이 자동 수행하므로 지시문에서 제외한다. 새 모델은 이미지가 있으면 생략 가능. `.eidolon3d` 수정은 공백이 아닌 설명 필수 |
 | `reference_path` | 단일 이미지의 절대 로컬 경로. `views`와 동시 지정 불가 |
 | `views` | `front`, `left`, `right`, `back` 중 한 방향 이상의 이미지 경로 객체. 지정한 방향만 사용 |
-| `source_blend_path` | 선택적인 기존 `.blend`의 절대 로컬 경로. 이 원본을 덮어쓰지 않고 새 GUID 작업으로 수정 |
+| `source_project_path` | 선택적인 기존 `.eidolon3d`의 절대 로컬 경로. 이 원본을 덮어쓰지 않고 새 GUID 작업으로 수정 |
 | `maximum_triangle_count` | 정수 `0`(자동) 또는 `1`~`1,000,000`, 기본 `0` |
 
-이미지는 기존 PNG·JPG·JPEG·WebP 파일이며 32MB·4천만 픽셀 제한과 App의 기존 디코딩 검사를 적용한다. Windows의 UNC·디바이스 경로는 슬래시 표기를 정규화한 뒤 접두사로 거절하며, 파일 존재 확인·읽기·디코딩 전에 검사한다. 참조 경로는 접수 시 고정하고 실제 바이트는 큐 실행 시 기존 엔진이 복사하므로 시작 전 해당 파일을 유지해야 한다. 밝은 배경 합성이나 방향 반전은 하지 않는다. 실행 파일, 실행 모델 덮어쓰기, 에이전트, 작업·출력 폴더, 스크립트, 임의 Python 및 그 밖의 인자는 허용하지 않는다. Blender 창은 기본 꺼짐이다.
+이미지는 기존 PNG·JPG·JPEG·WebP 파일이며 32MB·4천만 픽셀 제한과 App의 기존 디코딩 검사를 적용한다. Windows의 UNC·디바이스 경로는 슬래시 표기를 정규화한 뒤 접두사로 거절하며, 파일 존재 확인·읽기·디코딩 전에 검사한다. 참조 경로는 접수 시 고정하고 실제 바이트는 큐 실행 시 기존 엔진이 복사하므로 시작 전 해당 파일을 유지해야 한다. 밝은 배경 합성이나 방향 반전은 하지 않는다. 실행 파일, 실행 모델 덮어쓰기, 에이전트, 작업·출력 폴더, 스크립트, 임의 Python 및 그 밖의 인자는 허용하지 않는다.
 
 ```json
 {
@@ -366,7 +366,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 ### `eidolon_get_modeling_result`
 
-인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `blend_path`, `glb_path`, `triangle_count`가 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.blend`·`Draft/Model.glb`를 확인한다. 삼각형 수는 키트가 실제 GLB를 내보내며 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
+인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`가 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
 
 | `state` | 확인 근거 |
 | --- | --- |
@@ -374,7 +374,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 | `running` | 해당 공용 현재 제목 또는 현재 `ModelingInput`의 GUID와 일치 |
 | `cancelled` | 최근 모델링 요청의 GUID와 실제 취소 처리 상태가 일치 |
 | `failed` | 최근 실패 상태 또는 관리 요청의 기존 `Failure.txt`/실패 완료 표식이 있음 |
-| `completed` | 완료 표식과 `.blend`·`.glb` 및 실제 삼각형 수가 모두 확인됨 |
+| `completed` | 완료 표식과 필수 결과 파일 및 삼각형 수가 확인됨 |
 | `unknown` | 폴더는 있으나 상태·완료 증거가 불충분하거나 옛 `Refined` 결과의 최종 선택을 복원할 수 없음 |
 | `not_found` | 현재 큐·최근 실행 상태·관리 폴더에서 요청을 찾지 못함. 오류 응답의 JSON 텍스트로 제공 |
 

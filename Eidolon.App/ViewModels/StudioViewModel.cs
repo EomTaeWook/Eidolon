@@ -33,7 +33,7 @@ namespace Eidolon.App.ViewModels
         public SettingsViewModel Settings { get; private set; }
         public AppUpdateViewModel Updates { get; private set; }
 
-        public StudioViewModel(SettingsStore settingsStore, AssetLibrary assets, JobStore jobs, RuntimeInstaller installer, ComfyEngine engine, StudioService studio, DesktopDialogs dialogs, ThemeService themes, LanguageService languages, StringHelper strings, StudioWorkPresenter work, ISeedProvider seeds, CodexModelCatalog codexModels, string dataDirectory, AssetCreationService assetCreation, AssetImageLoader assetImages, ApplicationUpdateService updates, ApplicationUpdateInstaller updateInstaller, ApplicationUpdateRestartPresenter updateRestart, PromptConverter promptConverter, CodexImageEngine codexImageEngine, BlenderModelingService modelingService, BlenderInstaller blenderInstaller, CodexExecutableLocator codexExecutableLocator, ModelingAgentStatusChecker modelingAgentStatusChecker)
+        public StudioViewModel(SettingsStore settingsStore, AssetLibrary assets, JobStore jobs, RuntimeInstaller installer, ComfyEngine engine, StudioService studio, DesktopDialogs dialogs, ThemeService themes, LanguageService languages, StringHelper strings, StudioWorkPresenter work, ISeedProvider seeds, CodexModelCatalog codexModels, string dataDirectory, AssetCreationService assetCreation, AssetImageLoader assetImages, ApplicationUpdateService updates, ApplicationUpdateInstaller updateInstaller, ApplicationUpdateRestartPresenter updateRestart, PromptConverter promptConverter, CodexImageEngine codexImageEngine, ModelingService modelingService, CodexExecutableLocator codexExecutableLocator, ModelingAgentStatusChecker modelingAgentStatusChecker)
         {
             _engine = engine;
             _work = work;
@@ -46,9 +46,9 @@ namespace Eidolon.App.ViewModels
             Generation = new GenerationViewModel(Session, Navigation, work, strings, dialogs, Assets, jobs, studio, seeds, promptConverter, installer, codexImageEngine);
             Training = new TrainingViewModel(Session, Navigation, work, strings, dialogs, Assets, studio);
             AssetCreation = new AssetCreationViewModel(Session, Navigation, work, strings, dialogs, assetCreation, jobs, seeds, assetImages);
-            Modeling = new ModelingViewModel(Session, Navigation, work, strings, dialogs, modelingService, blenderInstaller, codexExecutableLocator, jobs, assetImages, modelingAgentStatusChecker);
+            Modeling = new ModelingViewModel(Session, Navigation, work, strings, dialogs, modelingService, codexExecutableLocator, jobs, assetImages, modelingAgentStatusChecker);
             Gallery = new GalleryViewModel(Session, Navigation, work, strings, dialogs, Generation, Training, jobs, AssetCreation);
-            Engine = new EngineViewModel(Session, Navigation, work, strings, dialogs, Assets, Settings, assets, installer, engine, jobs, blenderInstaller);
+            Engine = new EngineViewModel(Session, Navigation, work, strings, dialogs, Assets, Settings, assets, installer, engine, jobs);
             Mcp = new McpViewModel(Session, Navigation, work, strings, dialogs, new McpService(Session, Assets, Generation, jobs, seeds, strings, AssetCreation, assetCreation, Training, work, Modeling));
             Generation.ImageGenerated += Gallery.ShowGeneratedImage;
             Settings.LanguageChanged += Localize;

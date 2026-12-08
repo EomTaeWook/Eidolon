@@ -7376,8 +7376,8 @@
   {
     "Id": 3819,
     "Name": "EidolonText740",
-    "Kor": "\uC774\uBBF8\uC9C0\uB85C 3D \uBAA8\uB378\uC744 \uB9CC\uB4E4\uAC70\uB098 \uAE30\uC874 Blender \uD30C\uC77C\uC744 \uC218\uC815\uD569\uB2C8\uB2E4.",
-    "Eng": "Create a 3D model from images or edit an existing Blender file."
+    "Kor": "\uC774\uBBF8\uC9C0\uB85C 3D \uBAA8\uB378\uC744 \uB9CC\uB4E4\uAC70\uB098 \uAE30\uC874 3D \uD504\uB85C\uC81D\uD2B8\uB97C \uC218\uC815\uD569\uB2C8\uB2E4.",
+    "Eng": "Create a 3D model from images or edit an existing 3D project."
   },
   {
     "Id": 3820,
@@ -7424,14 +7424,14 @@
   {
     "Id": 3827,
     "Name": "EidolonText748",
-    "Kor": "\uAE30\uC874 Blender \uD30C\uC77C \uC218\uC815 (\uC120\uD0DD)",
-    "Eng": "Edit an existing Blender file (optional)"
+    "Kor": "\uAE30\uC874 3D \uD504\uB85C\uC81D\uD2B8 \uC218\uC815 (\uC120\uD0DD)",
+    "Eng": "Edit an existing 3D project (optional)"
   },
   {
     "Id": 3828,
     "Name": "EidolonText749",
-    "Kor": "Blender \uD30C\uC77C \uC5F4\uAE30 (.blend)",
-    "Eng": "Open Blender file (.blend)"
+    "Kor": "3D \uD504\uB85C\uC81D\uD2B8 \uC5F4\uAE30 (.eidolon3d)",
+    "Eng": "Open 3D project (.eidolon3d)"
   },
   {
     "Id": 3829,
@@ -7478,8 +7478,8 @@
   {
     "Id": 3836,
     "Name": "EidolonText757",
-    "Kor": "Blender \uC7A5\uBA74 \uC5EC\uB294 \uC911",
-    "Eng": "Opening Blender scene"
+    "Kor": "\uBAA8\uB378\uB9C1 \uC785\uB825 \uC900\uBE44 \uC911",
+    "Eng": "Preparing modeling inputs"
   },
   {
     "Id": 3837,
@@ -7490,8 +7490,8 @@
   {
     "Id": 3838,
     "Name": "EidolonText759",
-    "Kor": "Blender \uB80C\uB354\uB9C1 \uC911",
-    "Eng": "Rendering in Blender"
+    "Kor": "3D \uBA54\uC2DC \uC0DD\uC131 \uBC0F \uBBF8\uB9AC\uBCF4\uAE30 \uC800\uC7A5 \uC911",
+    "Eng": "Building the 3D mesh and saving previews"
   },
   {
     "Id": 3839,
@@ -7520,8 +7520,8 @@
   {
     "Id": 3843,
     "Name": "EidolonText764",
-    "Kor": "\uC774\uBBF8\uC9C0\u00B7\uB2E4\uBA74\uB3C4 \uB610\uB294 \uAE30\uC874 Blender \uC7A5\uBA74\uC744 \uC120\uD0DD\uD558\uC138\uC694.",
-    "Eng": "Choose an image, multiple views, or an existing Blender scene."
+    "Kor": "\uC774\uBBF8\uC9C0\u00B7\uB2E4\uBA74\uB3C4 \uB610\uB294 3D \uD504\uB85C\uC81D\uD2B8\uB97C \uC120\uD0DD\uD558\uC138\uC694.",
+    "Eng": "Choose an image, multiple views, or a 3D project."
   },
   {
     "Id": 3844,
@@ -7592,8 +7592,8 @@
   {
     "Id": 3855,
     "Name": "EidolonText776",
-    "Kor": "Blender \uD30C\uC77C \uC800\uC7A5",
-    "Eng": "Save Blender file"
+    "Kor": "3D \uD504\uB85C\uC81D\uD2B8 \uC800\uC7A5",
+    "Eng": "Save 3D project"
   },
   {
     "Id": 3856,
@@ -7796,8 +7796,8 @@
   {
     "Id": 3908,
     "Name": "EidolonText829",
-    "Kor": "\uC6D0\uBCF8 Blender \uD30C\uC77C\uC740 \uB36E\uC5B4\uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uC774\uB984\uC73C\uB85C \uC800\uC7A5\uD558\uC138\uC694.",
-    "Eng": "The original Blender file cannot be overwritten. Save with a different name."
+    "Kor": "\uC6D0\uBCF8 3D \uD504\uB85C\uC81D\uD2B8\uB294 \uB36E\uC5B4\uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uC774\uB984\uC73C\uB85C \uC800\uC7A5\uD558\uC138\uC694.",
+    "Eng": "Save with a different name to preserve the original 3D project."
   },
   {
     "Id": 3909,
@@ -7808,38 +7808,38 @@
   {
     "Id": 3910,
     "Name": "EidolonText831",
-    "Kor": "Blender \uBD80\uD488 \uBD88\uB7EC\uC624\uAE30",
-    "Eng": "Append Blender parts"
+    "Kor": "\uBD80\uD488 \uBD88\uB7EC\uC624\uAE30",
+    "Eng": "Import parts"
   },
   {
     "Id": 3911,
     "Name": "EidolonText832",
-    "Kor": "\uBD80\uD488 \uC6D0\uBCF8 \uC120\uD0DD (.blend)",
-    "Eng": "Choose parts source (.blend)"
+    "Kor": "\uBD80\uD488 \uD504\uB85C\uC81D\uD2B8 \uC5F4\uAE30 (.eidolon3d)",
+    "Eng": "Open parts project (.eidolon3d)"
   },
   {
     "Id": 3912,
     "Name": "EidolonText833",
-    "Kor": "\uAC00\uC838\uC62C \uC624\uBE0C\uC81D\uD2B8\uB098 \uCEEC\uB809\uC158\uC744 \uC124\uBA85\uC5D0 \uC801\uC5B4 \uC8FC\uC138\uC694.",
-    "Eng": "Describe the object or collection to append."
+    "Kor": "\uAC00\uC838\uC62C \uBD80\uD488 \uC774\uB984\uACFC \uBC30\uCE58\uB97C \uC124\uBA85\uC5D0 \uC801\uC5B4 \uC8FC\uC138\uC694.",
+    "Eng": "Describe which named parts to import and where to place them."
   },
   {
     "Id": 3913,
     "Name": "EidolonText834",
-    "Kor": "\uBD80\uD488 \uC6D0\uBCF8 \uD30C\uC77C\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.",
-    "Eng": "The Blender parts source could not be found."
+    "Kor": "\uBD80\uD488 \uD504\uB85C\uC81D\uD2B8\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The parts project could not be found."
   },
   {
     "Id": 3914,
     "Name": "EidolonText835",
-    "Kor": "\uBC18\uBCF5\uD574\uC11C \uC4F0\uB294 \uBAA8\uB378\uB9C1 \uBC29\uBC95\uC740 \uC124\uC815 \u2192 \uC5D4\uC9C4\uC758 \uC124\uCE58 \uACBD\uB85C \uC544\uB798 ModelingNotes \uD3F4\uB354\uC5D0 UTF-8 .md \uD30C\uC77C\uB85C \uB123\uC73C\uC138\uC694. \uC124\uCE58 \uACBD\uB85C\uAC00 D:\\AI\uB77C\uBA74 D:\\AI\\ModelingNotes\uAC00 \uD574\uB2F9 \uD3F4\uB354\uC785\uB2C8\uB2E4.",
-    "Eng": "Save techniques you want to reuse as UTF-8 .md files in the ModelingNotes folder under the installation path in Settings \u003E Engine. For example, if the installation path is D:\\AI, use D:\\AI\\ModelingNotes."
+    "Kor": "\uBAA8\uB378\uB9C1 \uB178\uD558\uC6B0\uB294 UTF-8 .md\uB85C \uC800\uC7A5\uD558\uC138\uC694. \uC124\uC815 \u2192 \uC5D4\uC9C4\uC758 \uC124\uCE58 \uACBD\uB85C \uC544\uB798 ModelingNotes\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uC124\uCE58 \uACBD\uB85C\uAC00 \uC5C6\uC73C\uBA74 Eidolon \uB370\uC774\uD130 \uD3F4\uB354 \uC544\uB798 ModelingNotes\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4.",
+    "Eng": "Save modeling notes as UTF-8 .md files in ModelingNotes under the engine installation path. If no installation path is set, use ModelingNotes under the Eidolon data folder."
   },
   {
     "Id": 3915,
     "Name": "EidolonText836",
-    "Kor": "\uD3F4\uB354\uB294 Blender \uC124\uCE58 \uB610\uB294 \uCCAB \uBAA8\uB378\uB9C1 \uC791\uC5C5\uC5D0\uC11C \uB9CC\uB4E4\uC5B4\uC9D1\uB2C8\uB2E4. \uC571\uACFC MCP\uB294 \uB2E4\uC74C \uC791\uC5C5\uBD80\uD130 \uBB38\uC11C\uB97C \uCC38\uACE0\uD569\uB2C8\uB2E4. \uAE30\uBCF8 Markdown\uC740 \uC5C6\uC73C\uBA70 \uC0C8 \uB178\uD558\uC6B0\uB294 \uC9C1\uC811 \uC801\uC5B4 \uB123\uC73C\uC138\uC694.",
-    "Eng": "The folder is created when you install Blender or start your first modeling job. The app and MCP read your notes when the next job starts. No Markdown files are included by default; write and add your own."
+    "Kor": "\uCCAB \uBAA8\uB378\uB9C1 \uC791\uC5C5\uC5D0\uC11C \uD3F4\uB354\uB97C \uB9CC\uB4ED\uB2C8\uB2E4. \uC571\uACFC MCP\uB294 \uB2E4\uC74C \uC791\uC5C5\uBD80\uD130 \uC9C1\uC811 \uC791\uC131\uD55C \uB178\uD558\uC6B0\uB97C \uC77D\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The first modeling job creates the folder. The app and MCP read your notes when the next job starts."
   },
   {
     "Id": 3916,

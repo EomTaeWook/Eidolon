@@ -2,15 +2,13 @@ namespace Eidolon.Modeling
 {
     public class ModelingResult
     {
-        public ModelingResult(string directoryPath, string blendPath, string glbPath, IReadOnlyList<string> renderPaths, bool refinementFailed, int triangleCount = 0, string refinementReviewReason = "")
+        public ModelingResult(string directoryPath, string projectPath, string glbPath, IReadOnlyList<string> renderPaths, int triangleCount)
         {
             DirectoryPath = directoryPath;
-            BlendPath = blendPath;
+            ProjectPath = projectPath;
             GlbPath = glbPath;
             RenderPaths = renderPaths;
-            RefinementFailed = refinementFailed;
             TriangleCount = triangleCount;
-            RefinementReviewReason = refinementReviewReason;
         }
 
         public string DirectoryPath
@@ -18,7 +16,7 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public string BlendPath
+        public string ProjectPath
         {
             get;
         }
@@ -33,19 +31,10 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public bool RefinementFailed
-        {
-            get;
-        }
-
         public int TriangleCount
         {
             get;
         }
 
-        public string RefinementReviewReason
-        {
-            get;
-        }
     }
 }
