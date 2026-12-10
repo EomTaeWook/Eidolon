@@ -1544,13 +1544,16 @@ namespace Eidolon.App.ViewModels
             return Task.CompletedTask;
         }
 
-        internal async Task<string> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
+        internal async Task<string> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, string partsProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
         {
             EnsureModelingCanQueue(cancellationToken);
             DesktopSettings settings = Session.Settings.Copy();
             string capturedInstructions = instructions ?? string.Empty;
             capturedInstructions = capturedInstructions.Trim();
             string capturedSourceProjectPath = sourceProjectPath ?? string.Empty;
+            string capturedPartsProjectPath = partsProjectPath ?? string.Empty;
+            bool hasSourceProject = string.IsNullOrWhiteSpace(capturedSourceProjectPath) == false;
+            bool hasPartsProject = string.IsNullOrWhiteSpace(capturedPartsProjectPath) == false;
             ModelingReference[] capturedReferences = references.ToArray();
             ArgumentOutOfRangeException.ThrowIfNegative(maximumTriangleCount);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumTriangleCount, 1000000);
@@ -1558,22 +1561,36 @@ namespace Eidolon.App.ViewModels
             {
                 throw new ArgumentException("instructions must not exceed 16000 characters.");
             }
-            if (string.IsNullOrWhiteSpace(capturedSourceProjectPath) == false)
+            if (string.IsNullOrWhiteSpace(capturedInstructions) == true)
             {
-                if (string.IsNullOrWhiteSpace(capturedInstructions) == true)
+                if (hasSourceProject == true)
                 {
                     throw new ArgumentException("Editing a source_project_path requires instructions.");
                 }
+                if (hasPartsProject == true)
+                {
+                    throw new ArgumentException("Using parts_project_path requires instructions that name the parts to copy.");
+                }
             }
-            else if (capturedReferences.Length == 0)
+            if (capturedReferences.Length == 0)
             {
-                throw new ArgumentException("A reference image or source_project_path is required.");
+                if (hasSourceProject == false)
+                {
+                    if (hasPartsProject == false)
+                    {
+                        throw new ArgumentException("A reference image, source_project_path, or parts_project_path is required.");
+                    }
+                }
             }
             List<ModelingReference> validatedReferences = await Task.Run(() =>
             {
-                if (string.IsNullOrWhiteSpace(capturedSourceProjectPath) == false)
+                if (hasSourceProject == true)
                 {
                     capturedSourceProjectPath = ValidateModelingInputPath(capturedSourceProjectPath, ModelingService.ProjectExtension);
+                }
+                if (hasPartsProject == true)
+                {
+                    capturedPartsProjectPath = ValidateModelingInputPath(capturedPartsProjectPath, ModelingService.ProjectExtension);
                 }
                 List<ModelingReference> validated = new List<ModelingReference>();
                 foreach (ModelingReference reference in capturedReferences)
@@ -1604,7 +1621,7 @@ namespace Eidolon.App.ViewModels
             }
             EnsureModelingCanQueue(cancellationToken);
             string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
-            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, outputDirectory, capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, engineInstallDirectory: settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, outputDirectory, capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, capturedPartsProjectPath, settings.InstallDirectory);
             return EnqueueModelingInput(input, true);
         }
 

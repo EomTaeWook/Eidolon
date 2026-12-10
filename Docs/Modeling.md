@@ -34,4 +34,4 @@ pwsh -File Scripts/Compare-Modeling.ps1 -Baseline baseline/Draft -Candidate cand
 
 ## MCP
 
-`eidolon_model_3d`는 화면과 같은 엔진과 FIFO를 사용한다. `reference_path`나 `views`를 사용하고 기존 `.eidolon3d`는 `source_project_path`로 지정한다. `eidolon_get_modeling_result`의 완료 결과에는 `project_path`, `glb_path`, `triangle_count`가 있다. 기존 작업은 사용 가능한 GLB 경로와 삼각형 수를 반환한다. [MCP 모델링 도구](Mcp.md#eidolon_model_3d)에서 요청 형식과 결과 상태를 확인할 수 있다.
+`eidolon_model_3d`는 화면과 같은 엔진과 FIFO를 사용한다. 참고 이미지는 `reference_path`나 `views`, 수정 대상 프로젝트는 `source_project_path`, 부품을 가져올 프로젝트는 `parts_project_path`로 지정한다. 부품을 복사할 때는 `instructions`에 부품 이름과 배치를 적는다. `eidolon_get_modeling_result`의 완료 결과에는 `project_path`, `glb_path`, `triangle_count`가 있다. 기존 작업은 사용 가능한 GLB 경로와 삼각형 수를 반환한다. [MCP 모델링 도구](Mcp.md#eidolon_model_3d)에서 요청 형식과 결과 상태를 확인할 수 있다.

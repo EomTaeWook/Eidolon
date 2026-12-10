@@ -55,7 +55,7 @@ namespace Eidolon.App.Mcp
         {
             return new[]
             {
-                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths, or source_project_path to edit an existing .eidolon3d project. A new model needs an image; editing needs instructions. Describe the desired geometry and colors. Eidolon saves the project, exports GLB and renders previews automatically. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true and request_id for acceptance only. Poll eidolon_get_modeling_result; eidolon_get_status and eidolon_cancel_work show and cancel active work.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
+                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true and request_id for acceptance only. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path and triangle_count, plus project_path for results from the built-in engine. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed; unknown/not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_status",
                     "Read Eidolon readiness, current work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. Poll after enqueueing any work. For current-work cancellation pass this response's exact active_request to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard waiting requests without stopping the active one. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
@@ -1452,10 +1452,11 @@ namespace Eidolon.App.Mcp
                 ["type"] = "object",
                 ["properties"] = new JsonObject
                 {
-                    ["instructions"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16000, ["description"] = "Describe only the desired geometry and materials. Eidolon automatically saves the modeling project, exports GLB and renders previews; exclude those operations from instructions. Optional for a new model with images; required when editing an existing .eidolon3d project." },
+                    ["instructions"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16000, ["description"] = "Keep instructions focused on model contents, including geometry, materials, and the names and placement of any parts to copy. Eidolon automatically saves the modeling project, exports GLB and renders previews. Optional for image-only requests. Required with source_project_path or parts_project_path." },
                     ["reference_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096 },
                     ["views"] = new JsonObject { ["type"] = "object", ["properties"] = views, ["additionalProperties"] = false },
                     ["source_project_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096 },
+                    ["parts_project_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096, ["description"] = "Absolute local .eidolon3d path to copy named parts from. May be used with source_project_path or on its own with instructions." },
                     ["maximum_triangle_count"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 1000000, ["default"] = 0 }
                 },
                 ["additionalProperties"] = false
@@ -1480,7 +1481,7 @@ namespace Eidolon.App.Mcp
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (KeyValuePair<string, JsonNode> argument in arguments)
                 {
-                    if (new string[] { "instructions", "reference_path", "views", "source_project_path", "maximum_triangle_count" }.Contains(argument.Key) == false)
+                    if (new string[] { "instructions", "reference_path", "views", "source_project_path", "parts_project_path", "maximum_triangle_count" }.Contains(argument.Key) == false)
                     {
                         throw new ArgumentException("Unsupported modeling argument: " + argument.Key);
                     }
@@ -1505,6 +1506,11 @@ namespace Eidolon.App.Mcp
                 if (arguments["source_project_path"] != null)
                 {
                     sourceProjectPath = ReadModelingPath(arguments["source_project_path"]);
+                }
+                string partsProjectPath = string.Empty;
+                if (arguments["parts_project_path"] != null)
+                {
+                    partsProjectPath = ReadModelingPath(arguments["parts_project_path"]);
                 }
                 List<ModelingReference> references = new List<ModelingReference>();
                 if (arguments["reference_path"] != null)
@@ -1546,7 +1552,7 @@ namespace Eidolon.App.Mcp
                 Task<string> acceptance = await Dispatcher.UIThread.InvokeAsync<Task<string>>(() =>
                 {
                     EnsureAvailable(cancellationToken);
-                    return _modeling.EnqueueAsync(instructions, references, sourceProjectPath, maximumTriangleCount, cancellationToken);
+                    return _modeling.EnqueueAsync(instructions, references, sourceProjectPath, partsProjectPath, maximumTriangleCount, cancellationToken);
                 });
                 string requestId = await acceptance.ConfigureAwait(false);
                 return new McpToolResult(new JsonObject { ["accepted"] = true, ["request_id"] = requestId, ["result_tool"] = "eidolon_get_modeling_result", ["status_tool"] = "eidolon_get_status" });
