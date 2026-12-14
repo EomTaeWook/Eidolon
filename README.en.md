@@ -24,9 +24,9 @@ On Mac, use your installed, signed-in Codex or an external ComfyUI server. Local
 
 ### Image generation
 
-![Watercolor woodland scene and its prompt in Eidolon](Docs/images/readme-generation.png)
+![Image generation prompt and options in Eidolon](Docs/images/readme-generation.png)
 
-A watercolor woodland scene generated from a prompt and displayed in the app.
+Enter a prompt and choose generation options. Open **Results** to view the completed images.
 
 ### Results gallery
 
@@ -42,9 +42,7 @@ Front, left, right, and back views generated from one telescope reference photo.
 
 ### 3D modeling
 
-![Completed model and reference images in the 3D Modeling screen of an earlier release](Docs/images/modeling.png)
-
-The screenshot shows an earlier release.
+![Eidolon modeling screen showing the telescope model and its reference photo](Docs/images/modeling.png)
 
 Review the completed model alongside its reference images. Save the result as an Eidolon 3D project or GLB file, or continue editing it.
 

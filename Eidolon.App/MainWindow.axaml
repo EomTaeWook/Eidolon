@@ -142,17 +142,18 @@
               </Button>
             </Grid>
           </Border>
-          <DockPanel Grid.Row="2" Grid.RowSpan="3">
-            <views:GenerationInputsView DockPanel.Dock="Bottom" DataContext="{Binding Generation}" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
-            <Grid>
-              <Grid IsVisible="{Binding Navigation.IsGenerationView}">
-                <views:GenerationResultView DataContext="{Binding Generation}" />
-              </Grid>
-              <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" IsVisible="{Binding Navigation.IsEditingView}">
-                <views:EditingMaskView DataContext="{Binding Generation}" />
-              </Border>
-            </Grid>
-          </DockPanel>
+          <Grid Grid.Row="2" Grid.RowSpan="3" RowDefinitions="*,Auto" Classes.editing="{Binding Navigation.IsEditingView}">
+            <Grid.Styles>
+              <Style Selector="Grid.editing > views|GenerationInputsView">
+                <Setter Property="Grid.Row" Value="1" />
+                <Setter Property="Margin" Value="0,12,0,0" />
+              </Style>
+            </Grid.Styles>
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" IsVisible="{Binding Navigation.IsEditingView}">
+              <views:EditingMaskView DataContext="{Binding Generation}" />
+            </Border>
+            <views:GenerationInputsView DataContext="{Binding Generation}" HorizontalAlignment="Stretch" VerticalAlignment="Top" />
+          </Grid>
           <Border Grid.Row="2" Grid.RowSpan="3" Grid.Column="2" Classes="card" Padding="16" DataContext="{Binding Generation}" x:DataType="vm:GenerationViewModel">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="16" Margin="0,0,20,0" IsEnabled="{Binding Session.CanEditGenerationInputs}">

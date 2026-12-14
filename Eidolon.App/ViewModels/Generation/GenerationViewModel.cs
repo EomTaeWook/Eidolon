@@ -22,7 +22,6 @@ namespace Eidolon.App.ViewModels
         private readonly PromptConverter _promptConverter;
         private readonly RuntimeInstaller _runtimeInstaller;
         private readonly CodexImageEngine _codexImageEngine;
-        private Bitmap _generatedResultImage;
         private DesktopSettings _promptConversionSettings;
         private ModelAsset _promptConversionModel;
         private string _prompt = string.Empty;
@@ -49,26 +48,6 @@ namespace Eidolon.App.ViewModels
         public AsyncCommand ClearEditingMaskCommand { get; private set; }
         public AsyncCommand OpenEditingMaskCommand { get; private set; }
         public AsyncCommand CloseEditingMaskCommand { get; private set; }
-        public AsyncCommand ExportGeneratedResultCommand { get; private set; }
-        public AsyncCommand ReuseGeneratedPromptCommand { get; private set; }
-        public AsyncCommand UseGeneratedResultAsReferenceCommand { get; private set; }
-        public GenerationItem GeneratedResult { get; private set; }
-
-        public Bitmap GeneratedResultImage
-        {
-            get
-            {
-                return _generatedResultImage;
-            }
-        }
-
-        public bool HasGeneratedResult
-        {
-            get
-            {
-                return _generatedResultImage != null;
-            }
-        }
 
         public bool IsPartialEditing
         {
@@ -1170,7 +1149,6 @@ namespace Eidolon.App.ViewModels
             }
             if (image != null)
             {
-                ShowGeneratedResult(image);
                 if (Navigation.IsResultsView == false)
                 {
                     ImageGenerated?.Invoke(image);
@@ -1178,30 +1156,6 @@ namespace Eidolon.App.ViewModels
             }
             Session.Status = _strings.GetString("EidolonText004");
             Session.Percent = 100;
-        }
-
-        private void ShowGeneratedResult(GenerationImage image)
-        {
-            _generatedResultImage?.Dispose();
-            _generatedResultImage = null;
-            GeneratedResult?.Dispose();
-            GeneratedResult = null;
-            try
-            {
-                using FileStream stream = File.OpenRead(image.FilePath);
-                GeneratedResult = new GenerationItem(image, _strings);
-                _generatedResultImage = new Bitmap(stream);
-            }
-            catch (Exception error)
-            {
-                GeneratedResult?.Dispose();
-                GeneratedResult = null;
-                Session.Error = _strings.GetString("EidolonText244") + _strings.GetExceptionMessage(error);
-            }
-            Raise(nameof(GeneratedResult));
-            Raise(nameof(GeneratedResultImage));
-            Raise(nameof(HasGeneratedResult));
-            RefreshCommands();
         }
 
         internal async Task ReusePromptAsync(GenerationMetadata job)
@@ -1376,34 +1330,6 @@ namespace Eidolon.App.ViewModels
                 _promptConversionModel = Assets.SelectedModel.Asset.Copy();
             }
             Assets.PropertyChanged += OnAssetsChanged;
-            ExportGeneratedResultCommand = Command(() => _dialogs.ExportImageAsync(GeneratedResult.Image.FilePath), () =>
-            {
-                if (Session.IsClosing == true)
-                {
-                    return false;
-                }
-                return HasGeneratedResult;
-            });
-            ReuseGeneratedPromptCommand = Command(() => ReusePromptAsync(GeneratedResult.Metadata), () =>
-            {
-                if (Session.IsClosing == true)
-                {
-                    return false;
-                }
-                if (HasGeneratedResult == false)
-                {
-                    return false;
-                }
-                return GeneratedResult.HasMetadata;
-            });
-            UseGeneratedResultAsReferenceCommand = Command(() => UseResultAsReferenceAsync(GeneratedResult), () =>
-            {
-                if (Session.CanEditGenerationInputs == false)
-                {
-                    return false;
-                }
-                return HasGeneratedResult;
-            });
             ConvertPromptCommand = Command(ConvertPromptAsync, () =>
             {
                 if (Session.CanQueue == false)
@@ -1611,7 +1537,6 @@ namespace Eidolon.App.ViewModels
 
         public override void Localize()
         {
-            GeneratedResult?.Localize();
             Raise(nameof(ReferenceImageHint));
             Raise(nameof(GenerationInputCaption));
             RefreshReferenceInputs();
@@ -1623,10 +1548,6 @@ namespace Eidolon.App.ViewModels
             _promptConversionRequest++;
             _editingPromptConversionRequest++;
             Assets.PropertyChanged -= OnAssetsChanged;
-            _generatedResultImage?.Dispose();
-            _generatedResultImage = null;
-            GeneratedResult?.Dispose();
-            GeneratedResult = null;
             _generationReference.Dispose();
             _editingReference.Dispose();
             base.Dispose();

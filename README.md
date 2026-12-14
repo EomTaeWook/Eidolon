@@ -24,9 +24,9 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 
 ### 이미지 생성
 
-![Eidolon에서 생성한 수채화풍 숲길 장면과 생성 프롬프트](Docs/images/readme-generation.png)
+![Eidolon에서 프롬프트와 옵션을 입력하는 이미지 생성 화면](Docs/images/readme-generation.png)
 
-프롬프트로 생성한 수채화풍 숲길 장면을 앱에서 확인한 화면입니다.
+프롬프트와 생성 옵션을 입력합니다. 완성된 이미지는 **생성 결과**에서 확인합니다.
 
 ### 결과 갤러리
 
@@ -42,9 +42,7 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 
 ### 3D 모델링
 
-![이전 버전의 3D 모델링 화면에서 확인한 완성 모델과 참고 이미지](Docs/images/modeling.png)
-
-위 화면은 이전 릴리스에서 촬영했습니다.
+![망원경 3D 모델과 참고 사진을 함께 보여 주는 Eidolon 모델링 화면](Docs/images/modeling.png)
 
 완성된 3D 모델과 참고 이미지를 함께 확인합니다. 결과를 Eidolon 3D 프로젝트 또는 GLB로 저장하고 프로젝트를 이어서 수정할 수 있습니다.
 
