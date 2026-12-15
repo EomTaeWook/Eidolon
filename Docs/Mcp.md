@@ -377,6 +377,8 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 ### `eidolon_get_modeling_result`
 
+아스트라의 [렌더 검토와 수정](Modeling.md#렌더-검토와-수정)이 중단되어 마지막 채택본을 저장한 경우 완료 응답에 `review_incomplete`가 `true`로 추가된다. 이 경우에도 완료 응답의 경로에서 결과를 열 수 있다.
+
 인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`가 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
 
 | `state` | 확인 근거 |

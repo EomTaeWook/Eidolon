@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/ModelingInstructions.txt" LogicalName="Eidolon.Modeling.ModelingInstructions.txt" />
+    <EmbeddedResource Include="Resources/ModelingPlanSchema.json" LogicalName="Eidolon.Modeling.ModelingPlanSchema.json" />
   </ItemGroup>
 </Project>

@@ -1759,6 +1759,9 @@ namespace Eidolon.App.ViewModels
                     case ModelingStage.Rendering:
                         SetStage("EidolonText759");
                         break;
+                    case ModelingStage.Reviewing:
+                        SetStage("EidolonText760");
+                        break;
                 }
             });
             try
@@ -1773,7 +1776,14 @@ namespace Eidolon.App.ViewModels
                 _resultSourceProjectPath = input.SourceProjectPath;
                 _resultPartsProjectPath = input.PartsProjectPath;
                 OutputDirectory = result.DirectoryPath;
-                SetStage("EidolonText761");
+                if (result.ReviewIncomplete == true)
+                {
+                    SetStage("EidolonText763");
+                }
+                else
+                {
+                    SetStage("EidolonText761");
+                }
                 Session.Indeterminate = false;
                 Session.Percent = 100;
                 RefreshResult();

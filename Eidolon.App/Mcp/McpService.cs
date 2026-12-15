@@ -55,8 +55,8 @@ namespace Eidolon.App.Mcp
         {
             return new[]
             {
-                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true and request_id for acceptance only. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
-                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path and triangle_count, plus project_path for results from the built-in engine. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed; unknown/not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
+                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to two revisions and five Codex calls in total. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true and request_id for acceptance only. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
+                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path and triangle_count, plus project_path for results from the built-in engine. If review_incomplete is true, render review stopped early and the last accepted model was saved. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_status",
                     "Read Eidolon readiness, current work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. Poll after enqueueing any work. For current-work cancellation pass this response's exact active_request to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard waiting requests without stopping the active one. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
                 {
@@ -1726,6 +1726,13 @@ namespace Eidolon.App.Mcp
                 return ModelingRequestState(requestId, "unknown");
             }
             JsonObject result = new() { ["request_id"] = requestId, ["state"] = "completed", ["completed"] = true, ["glb_path"] = glbPath, ["triangle_count"] = triangleCount };
+            if (completion.RootElement.TryGetProperty("reviewIncomplete", out JsonElement reviewIncomplete) == true)
+            {
+                if (reviewIncomplete.ValueKind == JsonValueKind.True)
+                {
+                    result["review_incomplete"] = true;
+                }
+            }
             if (completion.RootElement.TryGetProperty("projectVersion", out JsonElement projectVersion) == true)
             {
                 if (projectVersion.GetInt32() != 1)

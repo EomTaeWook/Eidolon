@@ -34,17 +34,17 @@ namespace Eidolon.Modeling
             return scene;
         }
 
-        public string Serialize()
+        public string Serialize(JsonSerializerOptions options = null)
         {
             JsonArray parts = new();
             foreach (JsonObject part in _parts.Values)
             {
                 parts.Add(part.DeepClone());
             }
-            return new JsonObject { ["version"] = 1, ["parts"] = parts }.ToJsonString();
+            return new JsonObject { ["version"] = 1, ["parts"] = parts }.ToJsonString(options);
         }
 
-        public void Apply(string operations, ModelingScene library, CancellationToken token)
+        public List<ModelingMesh> ApplyAndBuild(string operations, ModelingScene library, int maximumTriangleCount, CancellationToken token)
         {
             using JsonDocument plan = JsonDocument.Parse(operations);
             JsonElement commands = plan.RootElement;
@@ -52,6 +52,7 @@ namespace Eidolon.Modeling
             {
                 throw new InvalidDataException("Too many modeling operations.");
             }
+            List<(string Name, string Target, Vector3 Direction)> fits = new();
             int number = 0;
             foreach (JsonElement commandElement in commands.EnumerateArray())
             {
@@ -97,6 +98,14 @@ namespace Eidolon.Modeling
                             }
                             _parts.Add(name, copy);
                             break;
+                        case "fit":
+                            string target = ReadName(command, "target");
+                            if (target == name)
+                            {
+                                throw new InvalidDataException("A detail cannot be fitted to itself: " + name);
+                            }
+                            fits.Add((name, target, ModelingGeometry.ViewDirection(ReadName(command, "view"))));
+                            break;
                         default:
                             throw new InvalidDataException("Unsupported modeling operation.");
                     }
@@ -107,6 +116,33 @@ namespace Eidolon.Modeling
                     throw new InvalidDataException("Modeling operation " + number + ": " + error.Message, error);
                 }
             }
+            // Fit against the final tessellation. Build records any reduced segment counts in the parts.
+            List<ModelingMesh> meshes = Build(maximumTriangleCount, token);
+            foreach ((string name, string targetName, Vector3 direction) in fits)
+            {
+                token.ThrowIfCancellationRequested();
+                int index = meshes.FindIndex(mesh => mesh.Name == name);
+                if (index < 0)
+                {
+                    throw new InvalidDataException("Missing detail to fit: " + name);
+                }
+                ModelingMesh target = meshes.Find(mesh => mesh.Name == targetName);
+                if (target == null)
+                {
+                    throw new InvalidDataException("Missing surface for " + name + ": " + targetName);
+                }
+                JsonObject part = _parts[name];
+                try
+                {
+                    ModelingGeometry.FitSurface(part, target, direction, token);
+                    meshes[index] = ModelingGeometry.Build(name, part, 64);
+                }
+                catch (InvalidDataException error)
+                {
+                    throw new InvalidDataException("Cannot fit " + name + " to " + targetName + ": " + error.Message, error);
+                }
+            }
+            return meshes;
         }
 
         public List<ModelingMesh> Build(int maximumTriangleCount, CancellationToken token)

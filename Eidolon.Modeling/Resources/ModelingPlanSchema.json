@@ -1,0 +1,130 @@
+{
+  "type": "object",
+  "properties": {
+    "operations": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "anyOf": [
+          { "$ref": "#/$defs/put" },
+          { "$ref": "#/$defs/remove" },
+          { "$ref": "#/$defs/copy" },
+          { "$ref": "#/$defs/fit" }
+        ]
+      }
+    },
+    "error": { "type": "string" }
+  },
+  "required": ["operations", "error"],
+  "additionalProperties": false,
+  "$defs": {
+    "coordinate": { "type": "number", "minimum": -10000, "maximum": 10000 },
+    "vector": { "type": "array", "items": { "$ref": "#/$defs/coordinate" }, "minItems": 3, "maxItems": 3 },
+    "size": { "type": "array", "items": { "type": "number", "minimum": 0.0001, "maximum": 10000 }, "minItems": 3, "maxItems": 3 },
+    "color": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 3, "maxItems": 3 },
+    "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+    "section": { "type": "array", "items": { "$ref": "#/$defs/coordinate" }, "minItems": 5, "maxItems": 5 },
+    "triangle": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 16383 }, "minItems": 3, "maxItems": 3 },
+    "box": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["box"] },
+        "center": { "$ref": "#/$defs/vector" },
+        "rotation": { "$ref": "#/$defs/vector" },
+        "size": { "$ref": "#/$defs/size" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["shape", "center", "rotation", "size", "color"],
+      "additionalProperties": false
+    },
+    "ellipsoid": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["ellipsoid"] },
+        "center": { "$ref": "#/$defs/vector" },
+        "rotation": { "$ref": "#/$defs/vector" },
+        "size": { "$ref": "#/$defs/size" },
+        "segments": { "$ref": "#/$defs/segments" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["shape", "center", "rotation", "size", "segments", "color"],
+      "additionalProperties": false
+    },
+    "loft": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["loft"] },
+        "center": { "$ref": "#/$defs/vector" },
+        "rotation": { "$ref": "#/$defs/vector" },
+        "sections": { "type": "array", "items": { "$ref": "#/$defs/section" }, "minItems": 2, "maxItems": 128 },
+        "segments": { "$ref": "#/$defs/segments" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["shape", "center", "rotation", "sections", "segments", "color"],
+      "additionalProperties": false
+    },
+    "mesh": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["mesh"] },
+        "center": { "$ref": "#/$defs/vector" },
+        "rotation": { "$ref": "#/$defs/vector" },
+        "vertices": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 3, "maxItems": 16384 },
+        "triangles": { "type": "array", "items": { "$ref": "#/$defs/triangle" }, "minItems": 1, "maxItems": 32768 },
+        "smooth": { "type": "boolean" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["shape", "center", "rotation", "vertices", "triangles", "smooth", "color"],
+      "additionalProperties": false
+    },
+    "put": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["put"] },
+        "name": { "type": "string" },
+        "part": {
+          "anyOf": [
+            { "$ref": "#/$defs/box" },
+            { "$ref": "#/$defs/ellipsoid" },
+            { "$ref": "#/$defs/loft" },
+            { "$ref": "#/$defs/mesh" }
+          ]
+        }
+      },
+      "required": ["op", "name", "part"],
+      "additionalProperties": false
+    },
+    "remove": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["remove"] },
+        "name": { "type": "string" }
+      },
+      "required": ["op", "name"],
+      "additionalProperties": false
+    },
+    "copy": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["copy"] },
+        "name": { "type": "string" },
+        "source": { "type": "string" },
+        "center": { "anyOf": [{ "$ref": "#/$defs/vector" }, { "type": "null" }] },
+        "rotation": { "anyOf": [{ "$ref": "#/$defs/vector" }, { "type": "null" }] }
+      },
+      "required": ["op", "name", "source", "center", "rotation"],
+      "additionalProperties": false
+    },
+    "fit": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["fit"] },
+        "name": { "type": "string" },
+        "target": { "type": "string" },
+        "view": { "type": "string", "enum": ["front", "left", "right", "back"] }
+      },
+      "required": ["op", "name", "target", "view"],
+      "additionalProperties": false
+    }
+  }
+}

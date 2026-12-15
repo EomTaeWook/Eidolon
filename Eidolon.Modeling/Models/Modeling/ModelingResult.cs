@@ -36,5 +36,11 @@ namespace Eidolon.Modeling
             get;
         }
 
+        public bool ReviewIncomplete
+        {
+            get;
+            internal init;
+        }
+
     }
 }

@@ -8,7 +8,7 @@ namespace Eidolon.Modeling
         public static ModelingMesh Build(string name, JsonObject part, int resolution)
         {
             Vector3 center = ReadVector(part["center"], Vector3.Zero);
-            Vector3 rotation = ReadVector(part["rotation"], Vector3.Zero) * (MathF.PI / 180);
+            Matrix4x4 transform = ReadRotation(part);
             Vector3 color = ReadVector(part["color"], new Vector3(0.65f));
             foreach (float channel in new[] { color.X, color.Y, color.Z })
             {
@@ -54,7 +54,6 @@ namespace Eidolon.Modeling
                 default:
                     throw new InvalidDataException("Unknown shape: " + shape);
             }
-            Matrix4x4 transform = Matrix4x4.CreateRotationX(rotation.X) * Matrix4x4.CreateRotationY(rotation.Y) * Matrix4x4.CreateRotationZ(rotation.Z);
             Vector3[] vertices = geometry.Vertices;
             for (int index = 0; index < vertices.Length; index++)
             {
@@ -93,6 +92,103 @@ namespace Eidolon.Modeling
                 normals[index] = Vector3.UnitY;
             }
             return new ModelingMesh(name, color, vertices, indices, normals);
+        }
+
+        public static Vector3 ViewDirection(string view)
+        {
+            switch (view)
+            {
+                case "front":
+                    return Vector3.UnitZ;
+                case "left":
+                    return Vector3.UnitX;
+                case "right":
+                    return -Vector3.UnitX;
+                case "back":
+                    return -Vector3.UnitZ;
+                default:
+                    throw new InvalidDataException("Unknown surface view: " + view);
+            }
+        }
+
+        public static void FitSurface(JsonObject part, ModelingMesh target, Vector3 towardCamera, CancellationToken token)
+        {
+            Vector3 center = ReadVector(part["center"], Vector3.Zero);
+            string shape = part["shape"].GetValue<string>();
+            if (shape == "ellipsoid")
+            {
+                Vector3 fitted = ProjectToSurface(center, target, towardCamera, token);
+                part["center"] = new JsonArray(fitted.X, fitted.Y, fitted.Z);
+                return;
+            }
+            if (shape != "loft")
+            {
+                throw new InvalidDataException("Surface fitting requires an ellipsoid or a loft.");
+            }
+            Matrix4x4 rotation = ReadRotation(part);
+            Matrix4x4 inverseRotation = Matrix4x4.Transpose(rotation);
+            foreach (JsonNode node in part["sections"].AsArray())
+            {
+                JsonArray section = RequireArray(node, 5);
+                Vector3 local = new(ReadCoordinate(section[0]), ReadCoordinate(section[1]), ReadCoordinate(section[2]));
+                Vector3 world = Vector3.Transform(local, rotation) + center;
+                Vector3 fitted = ProjectToSurface(world, target, towardCamera, token);
+                Vector3 position = Vector3.Transform(fitted - center, inverseRotation);
+                section[0] = position.X;
+                section[1] = position.Y;
+                section[2] = position.Z;
+            }
+        }
+
+        private static Vector3 ProjectToSurface(Vector3 point, ModelingMesh target, Vector3 towardCamera, CancellationToken token)
+        {
+            // Keep the two screen coordinates and choose the visible depth regardless of triangle winding.
+            const float tolerance = 0.000001f;
+            Vector3 projected = point - towardCamera * Vector3.Dot(point, towardCamera);
+            float closestDepth = float.NegativeInfinity;
+            for (int index = 0; index < target.Indices.Length; index += 3)
+            {
+                if (index % 1536 == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+                Vector3 origin = target.Vertices[target.Indices[index]];
+                Vector3 firstEdge = target.Vertices[target.Indices[index + 1]] - origin;
+                Vector3 secondEdge = target.Vertices[target.Indices[index + 2]] - origin;
+                float area = Vector3.Dot(Vector3.Cross(firstEdge, secondEdge), towardCamera);
+                if (area == 0)
+                {
+                    continue;
+                }
+                Vector3 relative = projected - origin;
+                float firstWeight = Vector3.Dot(Vector3.Cross(relative, secondEdge), towardCamera) / area;
+                if (firstWeight < -tolerance)
+                {
+                    continue;
+                }
+                float secondWeight = Vector3.Dot(Vector3.Cross(firstEdge, relative), towardCamera) / area;
+                if (secondWeight < -tolerance)
+                {
+                    continue;
+                }
+                if (firstWeight + secondWeight > 1 + tolerance)
+                {
+                    continue;
+                }
+                Vector3 hit = origin + firstWeight * firstEdge + secondWeight * secondEdge;
+                closestDepth = MathF.Max(closestDepth, Vector3.Dot(hit, towardCamera));
+            }
+            if (float.IsFinite(closestDepth) == false)
+            {
+                throw new InvalidDataException("The detail projects outside the target silhouette.");
+            }
+            return projected + towardCamera * closestDepth;
+        }
+
+        private static Matrix4x4 ReadRotation(JsonObject part)
+        {
+            Vector3 rotation = ReadVector(part["rotation"], Vector3.Zero) * (MathF.PI / 180);
+            return Matrix4x4.CreateRotationX(rotation.X) * Matrix4x4.CreateRotationY(rotation.Y) * Matrix4x4.CreateRotationZ(rotation.Z);
         }
 
         private static (Vector3[], int[]) Box(Vector3 size)
@@ -165,6 +261,10 @@ namespace Eidolon.Modeling
                 if (across.LengthSquared() < 0.000001f)
                 {
                     across = Vector3.UnitZ - tangent * tangent.Z;
+                }
+                if (across.LengthSquared() < 0.000001f)
+                {
+                    across = Vector3.UnitX - tangent * tangent.X;
                 }
                 across = Vector3.Normalize(across);
                 Vector3 secondAxis = Vector3.Cross(tangent, across);

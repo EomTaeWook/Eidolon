@@ -4,6 +4,7 @@ namespace Eidolon.Modeling
     {
         Opening,
         Planning,
-        Rendering
+        Rendering,
+        Reviewing
     }
 }

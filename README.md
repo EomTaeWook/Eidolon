@@ -10,11 +10,11 @@ ComfyUI와 설치된 Codex 중 생성 방식을 선택하고, 공통 생성 지�
 
 | 운영체제 | 다운로드 |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.11-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.11-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.11-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.12-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.12-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.12-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-osx-x64.app.zip) |
 
-[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.11)
+[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.12)
 
 Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`을 쓰기 가능한 Applications 폴더로 옮긴 뒤 Finder에서 실행하세요. 별도 .NET 설치는 필요 없습니다. 맥 배포는 ad-hoc 서명이며 Apple 공증이 없어 최초 실행 시 시스템 설정의 개인정보 보호 및 보안에서 허용이 필요할 수 있습니다.
 
@@ -103,6 +103,8 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 1. 설치된 Codex CLI에 로그인합니다. 3D 모델링 엔진은 Eidolon에 내장되어 있습니다. 모델링은 생성 환경에서 저장한 GPT 실행 모델을 사용합니다.
 2. **3D 모델링**에서 참고 이미지 한 장이나 다면도를 선택합니다. 기존 모델을 고칠 때는 .eidolon3d 프로젝트를 열고 바꿀 내용을 입력하거나, 결과에서 **이 모델 이어서 수정**을 선택합니다.
 3. 작업을 추가한 뒤 3D 미리보기와 실제 삼각형 수를 확인하고 3D 프로젝트 또는 GLB를 저장합니다. 수정 작업은 원본을 보존합니다.
+
+**아스트라 렌더 검토**를 사용하려면 생성 환경에서 `gpt-6.3-astra`를 직접 선택하세요. 여섯 방향의 렌더를 비교하며 최대 두 번 수정하고, 개선이 확인된 결과를 저장합니다. 초안까지 Codex를 최대 다섯 번 호출하므로 작업 시간과 사용량이 늘어날 수 있습니다.
 
 **모델링 노하우 (`ModelingNotes`)**: 반복해서 쓰는 모델링 방법을 Markdown으로 적어 두면 새 작업에서 참고합니다. **설정 → 엔진**의 설치 경로가 `D:\AI`라면 `D:\AI\ModelingNotes\표면디테일.md`처럼 폴더 바로 아래에 UTF-8 `.md` 파일을 넣으세요. 예를 들어 “눈과 입은 머리 표면을 따라 붙이고, 옆에서 들뜨지 않는지 확인한다”라고 적을 수 있습니다. 앱과 MCP에서 다음 작업부터 적용되며, 문서는 사용자가 직접 작성하고 관리합니다.
 

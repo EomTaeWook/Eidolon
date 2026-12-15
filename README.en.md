@@ -10,11 +10,11 @@ Choose ComfyUI or your installed Codex, then work with shared generation guideli
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.11-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.11-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.11-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.11/Eidolon-v1.0.11-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.12-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.12-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.12-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.12/Eidolon-v1.0.12-osx-x64.app.zip) |
 
-[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.11)
+[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.12)
 
 On Windows, run the single `.exe`. On Mac, extract the ZIP, move `Eidolon.app` to a writable Applications folder, and open it in Finder. No separate .NET installation is required. The Mac apps are ad-hoc signed without Apple notarization; the first launch may require approval under Privacy & Security in System Settings.
 
@@ -103,6 +103,8 @@ The app's **Help** screen provides instructions in both languages. See the [user
 1. Sign in to the installed Codex CLI. The modeling engine is built into Eidolon. Modeling uses the GPT agent model saved in the generation settings.
 2. Open **3D Modeling** and select one reference image or multiple views. To change an existing model, open an .eidolon3d project and describe the edit, or choose **Continue editing this model** on a result.
 3. Add the job, inspect the 3D preview and actual triangle count, then save an Eidolon 3D project or GLB file. Edits preserve the original file.
+
+To use **Astra render review**, select `gpt-6.3-astra` explicitly in generation settings. Eidolon compares six views and keeps improvements across up to two revisions. A job can make up to five Codex calls including the draft, which can increase runtime and token usage.
 
 **Modeling notes (`ModelingNotes`)**: Save techniques you want to reuse as Markdown. If the installation path under **Settings > Engine** is `D:\AI`, place a UTF-8 `.md` file directly in `D:\AI\ModelingNotes`, for example `surface-details.md`. You might write, “Fit the eyes and mouth to the head surface, and check from the side that they don't float.” The app and MCP read your notes when the next job starts. You write and maintain the notes yourself.
 
