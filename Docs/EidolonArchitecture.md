@@ -55,7 +55,7 @@ Core는 .NET, Dignus.Collections·Dignus.Log와 배경 제거용 ONNX Runtime·S
 ## 시작, DI와 종료
 
 1. `Program`이 사용자별 Mutex로 앱 중복 실행을 제한하고 `DesktopLogging`과 전역 오류 로그를 구성한다.
-2. Avalonia 시작 전에 `TemplateDataLoader.Load`가 생성 `TemplateLoader.Load`와 `MakeRefTemplate`을 실행한다.
+2. Avalonia 시작 전에 `TemplateDataLoader.Load`가 생성 `TemplateLoader.Load`와 `InitializeTemplates`를 실행한다.
 3. `App`이 Dignus `ServiceContainer`에서 저장소, HTTP 클라이언트, 시간·seed 공급자, 엔진, 유스케이스, 큐, Presenter와 ViewModel을 조립한다. 주요 런타임 서비스와 큐는 앱 공용 인스턴스다.
 4. DI로 생성한 `MainWindow`에 ViewModel과 문자열 서비스를 주입한다. Windows에서는 창이 열린 뒤 기존 어셈블리 이름을 창의 `System.AppUserModel.ID`에 지정해 작업 표시줄 정보를 갱신하고, 닫기 전에 해당 속성을 비운다. EXE와 창 아이콘은 기존 `Assets/AppIcon.ico`를 사용한다. 네이티브 속성 모델은 App의 `Models/Windows`, COM 계약은 `Services/Windows/IWindowsPropertyStore.cs`에 두며 [Windows 창 속성 계약](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow)을 따른다. 이어 설정·이력을 읽고 엔진 준비 작업을 예약한다. 초기화 완료 후 기존 `Mcp.StartCommand`로 MCP 서버를 자동 시작한다. 수동 시작과 같은 활성 조건·오류 처리를 사용한다.
 5. ComfyUI 생성 방식이면 설정된 주소의 기존 서버에 먼저 연결하고 기존 서버가 없으면 조건에 맞는 로컬 설치 엔진을 실행한다. 설치가 필요한 경우 설정의 엔진 설치·연결으로 안내한다. Codex 방식에서는 ComfyUI 시작을 예약하지 않고 설치된 Codex로 요청할 수 있게 한다.

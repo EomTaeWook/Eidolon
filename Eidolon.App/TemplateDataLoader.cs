@@ -11,7 +11,7 @@ namespace Eidolon.App
         public void Load()
         {
             TemplateLoader.Load(ReadJson, new TemplateDeserializer());
-            TemplateLoader.MakeRefTemplate();
+            TemplateLoader.InitializeTemplates();
         }
 
         private static string ReadJson(string fileName)

@@ -20,10 +20,10 @@ namespace DataContainer.Generated
         {
             TemplateContainer<StringTemplate>.Load("String.json", funcLoadJson, deserializer);
         }
-        public static void MakeRefTemplate()
+        public static void InitializeTemplates()
         {
-            TemplateContainer<StringTemplate>.MakeRefTemplate();
-            
+            TemplateContainer<StringTemplate>.LinkTemplateReferences();
+
             TemplateContainer<StringTemplate>.Combine();
         }
     }

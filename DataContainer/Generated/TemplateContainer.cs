@@ -52,11 +52,11 @@ namespace DataContainer.Generated
                 _nameKeyToMap.Add(template.Name, template);
             }
         }
-        public static void MakeRefTemplate()
+        public static void LinkTemplateReferences()
         {
             foreach (var template in _dataToMap.Values)
             {
-                template.MakeRefTemplate();
+                template.LinkTemplateReferences();
             }
         }
         public static void Combine()
