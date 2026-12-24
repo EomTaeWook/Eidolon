@@ -735,6 +735,7 @@ namespace Eidolon.App.Mcp
                     else
                     {
                         result["codex_model"] = options.Settings.CodexModel;
+                        result["codex_reasoning_effort"] = options.Settings.CodexReasoningEffort;
                     }
                     return result;
                 }, token).ConfigureAwait(false);
@@ -817,6 +818,7 @@ namespace Eidolon.App.Mcp
             {
                 result["codex_executable_path"] = settings.CodexExecutablePath;
                 result["codex_model"] = settings.CodexModel;
+                result["codex_reasoning_effort"] = settings.CodexReasoningEffort;
             }
             return result;
         }
@@ -1836,7 +1838,7 @@ namespace Eidolon.App.Mcp
             });
             AssetCollection collection = await queuedCollectionTask.ConfigureAwait(false);
             JsonObject result = new JsonObject { ["accepted"] = true, ["collection_id"] = collection.Id,
-                ["generation_backend"] = collection.Settings.GenerationBackend.ToString(), ["codex_model"] = collection.Settings.CodexModel,
+                ["generation_backend"] = collection.Settings.GenerationBackend.ToString(), ["codex_model"] = collection.Settings.CodexModel, ["codex_reasoning_effort"] = collection.Settings.CodexReasoningEffort,
                 ["frame_count"] = collection.Frames.Count, ["state"] = "Preparing" };
             return new McpToolResult(result);
         }

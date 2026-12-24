@@ -19,5 +19,8 @@ namespace Eidolon.Core.Infrastructure
 
         [JsonPropertyName("input_modalities")]
         public List<string> InputModalities { get; set; } = new List<string>();
+
+        [JsonPropertyName("supported_reasoning_levels")]
+        public List<CodexReasoningLevelInfo> SupportedReasoningLevels { get; set; } = new List<CodexReasoningLevelInfo>();
     }
 }

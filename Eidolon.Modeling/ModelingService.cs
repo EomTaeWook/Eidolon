@@ -265,6 +265,14 @@ namespace Eidolon.Modeling
             ModelingScene library = await ReadProjectAsync(input.PartsProjectPath, token).ConfigureAwait(false);
             string model = input.CodexModel?.Trim() ?? string.Empty;
             bool useAstra = model.Equals("gpt-6.3-astra", StringComparison.OrdinalIgnoreCase);
+            string reasoningEffort = input.CodexReasoningEffort?.Trim() ?? string.Empty;
+            if (useAstra == true)
+            {
+                if (reasoningEffort.Length == 0)
+                {
+                    reasoningEffort = "persistent";
+                }
+            }
             string schema = PlanSchema;
             if (useAstra == true)
             {
@@ -284,7 +292,7 @@ namespace Eidolon.Modeling
             string initialPrompt = CreatePrompt(rules, notes, input, scene.Serialize(PromptJsonOptions), libraryData, images, useAstra);
 
             progress?.Report(ModelingStage.Planning);
-            JsonElement response = await RequestModelingAsync(executable, model, useAstra, directory, schemaPath, "Plan", initialPrompt, images, token).ConfigureAwait(false);
+            JsonElement response = await RequestModelingAsync(executable, model, reasoningEffort, useAstra, directory, schemaPath, "Plan", initialPrompt, images, token).ConfigureAwait(false);
             string plan = ReadOperations(response, useAstra);
             progress?.Report(ModelingStage.Rendering);
             string accepted = Path.Combine(directory, "Draft.pending");
@@ -315,7 +323,7 @@ namespace Eidolon.Modeling
                     List<ModelingReference> reviewImages = new(images);
                     AddRenderImages(reviewImages, accepted, "Accepted");
                     string prompt = CreatePrompt(rules, notes, input, candidate.Serialize(PromptJsonOptions), libraryData, reviewImages, useAstra, remainingIssue);
-                    JsonElement revision = await RequestModelingAsync(executable, model, useAstra, directory, schemaPath, "Revision" + suffix, prompt, reviewImages, reviewToken).ConfigureAwait(false);
+                    JsonElement revision = await RequestModelingAsync(executable, model, reasoningEffort, useAstra, directory, schemaPath, "Revision" + suffix, prompt, reviewImages, reviewToken).ConfigureAwait(false);
                     string operations = ReadOperations(revision, useAstra);
                     if (revision.GetProperty("operations").GetArrayLength() == 0)
                     {
@@ -332,7 +340,7 @@ namespace Eidolon.Modeling
                     progress?.Report(ModelingStage.Reviewing);
                     AddRenderImages(reviewImages, proposed, "Candidate");
                     string comparisonPrompt = CreateComparisonPrompt(input, reviewImages);
-                    JsonElement comparison = await RequestModelingAsync(executable, model, useAstra, directory, comparisonSchemaPath, "Compare" + suffix, comparisonPrompt, reviewImages, reviewToken).ConfigureAwait(false);
+                    JsonElement comparison = await RequestModelingAsync(executable, model, reasoningEffort, useAstra, directory, comparisonSchemaPath, "Compare" + suffix, comparisonPrompt, reviewImages, reviewToken).ConfigureAwait(false);
                     if (comparison.EnumerateObject().Count() != 5)
                     {
                         throw new InvalidDataException("Codex returned unexpected render comparison fields.");
@@ -416,7 +424,7 @@ namespace Eidolon.Modeling
             return ModelingScene.Read(document.RootElement);
         }
 
-        private async Task<JsonElement> RequestModelingAsync(string executable, string model, bool useAstra, string directory, string schemaPath, string step, string prompt, IReadOnlyList<ModelingReference> images, CancellationToken token)
+        private async Task<JsonElement> RequestModelingAsync(string executable, string model, string reasoningEffort, bool useAstra,string directory, string schemaPath, string step, string prompt, IReadOnlyList<ModelingReference> images, CancellationToken token)
         {
             string resultPath = Path.Combine(directory, step + ".json");
             await WriteNewTextAsync(Path.Combine(directory, step + "Request.txt"), prompt, token).ConfigureAwait(false);
@@ -432,10 +440,13 @@ namespace Eidolon.Modeling
                 arguments.Add("--model");
                 arguments.Add(model);
             }
-            if (useAstra == true)
+            if (reasoningEffort.Length > 0)
             {
                 arguments.Add("--config");
-                arguments.Add("model_reasoning_effort=\"persistent\"");
+                arguments.Add("model_reasoning_effort=\"" + reasoningEffort + "\"");
+            }
+            if (useAstra == true)
+            {
                 timeout = AstraStepTimeout;
             }
             foreach (ModelingReference image in images)

@@ -37,6 +37,15 @@
             </Grid>
             <TextBlock Text="{Binding CodexModelsHint}" Classes="muted" FontSize="12" />
             <TextBlock Text="{DynamicResource EidolonText550}" Classes="muted" FontSize="12" />
+            <TextBlock Text="{DynamicResource EidolonText838}" Classes="label" />
+            <ComboBox ItemsSource="{Binding CodexReasoningChoices}" SelectedItem="{Binding SelectedCodexReasoning, Mode=TwoWay}" IsEnabled="{Binding !IsLoadingCodexModels}" MinHeight="42" Padding="12,8">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CodexReasoningChoice">
+                  <TextBlock Text="{Binding Label}" FontSize="13" ToolTip.Tip="{Binding Description}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="{DynamicResource EidolonText840}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
             <TextBlock Text="{DynamicResource EidolonText529}" Classes="label" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox Classes="folderPath" Text="{Binding CodexExecutablePath, Mode=TwoWay}" PlaceholderText="{DynamicResource EidolonText530}" ToolTip.Tip="{Binding CodexExecutablePath}" />

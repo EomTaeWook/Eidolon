@@ -213,6 +213,11 @@ namespace Eidolon.Core.Infrastructure
                     arguments.Add("--model");
                     arguments.Add(requestSettings.CodexModel.Trim());
                 }
+                if (string.IsNullOrWhiteSpace(requestSettings.CodexReasoningEffort) == false)
+                {
+                    arguments.Add("--config");
+                    arguments.Add("model_reasoning_effort=\"" + requestSettings.CodexReasoningEffort.Trim() + "\"");
+                }
                 arguments.Add("-");
                 progress?.Report(new WorkProgress(StudioMessageCode.ReadingReferenceFeatures));
                 await _processes.RunAsync(executable, arguments, workingDirectory, logPath, token, stopWithParent: true, standardInput: instructions).ConfigureAwait(false);
@@ -345,6 +350,11 @@ namespace Eidolon.Core.Infrastructure
             {
                 arguments.Add("--model");
                 arguments.Add(settings.CodexModel.Trim());
+            }
+            if (string.IsNullOrWhiteSpace(settings.CodexReasoningEffort) == false)
+            {
+                arguments.Add("--config");
+                arguments.Add("model_reasoning_effort=\"" + settings.CodexReasoningEffort.Trim() + "\"");
             }
             if (job.ReferenceMode != GenerationReferenceMode.None)
             {

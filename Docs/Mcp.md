@@ -260,7 +260,7 @@ MCP 취소는 HTTP 호출, 접수 후 실행 중인 업무, 아직 대기 중인
 
 새 다면도는 저장된 이미지 생성 방식과 관계없이 GPT(Codex CLI의 기존 이미지 생성 경로)를 사용한다. 저장한 Codex 실행 경로·모델과 공통 지침을 사용하며, 필요하면 요청의 `positive_prompt`·`negative_prompt`로 지침 사본을 바꿀 수 있다. `model_id`·`lora_ids`·`seed`·`change_strength`는 스키마에 없으며 지정하면 접수 전에 인자 오류를 반환한다. 배경 투명화 기본값은 true이며 내장 이미지 생성에 알파 출력을 요청한다. `frame_size`는 내보낼 정사각형 크기(기본 1024, 16~2048), `columns`는 시트 열 수(기본 5, 1~32), `pixel_art`는 픽셀 아트 설명과 nearest 보간을 지정한다. 이 호출은 참고 생성 초안이며 대상 유지·기하학적으로 정확한 다면도를 보장하지 않는다.
 
-응답에는 `accepted`·`collection_id`·`generation_backend`(`Codex`)·`codex_model`이 포함되며 완료를 뜻하지 않는다. `eidolon_get_asset_collection`에 `collection_id`를 주어 완료를 조회한다. 조회 결과는 묶음 DTO의 `Settings`·`State`·`Frames`와 항목의 `Number`·`ImagePath`·`SourceJobId`·`Seed`(요청 시드)·`ImageSeed`(현재 이미지의 실제 시드)·`ErrorCode`·`ErrorArguments`를 포함한다. Codex의 DTO 시드 필드는 0이며 적용된 시드를 뜻하지 않는다. 이전 ComfyUI 묶음의 저장 시드는 그대로 조회할 수 있다. 묶음 조건은 요청 당시의 사본이며 나중의 설정 변경에 영향받지 않는다.
+응답에는 `accepted`·`collection_id`·`generation_backend`(`Codex`)·`codex_model`·`codex_reasoning_effort`(빈 문자열은 모델 기본값)가 포함되며 완료를 뜻하지 않는다. `eidolon_get_asset_collection`에 `collection_id`를 주어 완료를 조회한다. 조회 결과는 묶음 DTO의 `Settings`·`State`·`Frames`와 항목의 `Number`·`ImagePath`·`SourceJobId`·`Seed`(요청 시드)·`ImageSeed`(현재 이미지의 실제 시드)·`ErrorCode`·`ErrorArguments`를 포함한다. Codex의 DTO 시드 필드는 0이며 적용된 시드를 뜻하지 않는다. 이전 ComfyUI 묶음의 저장 시드는 그대로 조회할 수 있다. 묶음 조건은 요청 당시의 사본이며 나중의 설정 변경에 영향받지 않는다.
 
 이어 만들기는 `collection_id`, 선택 재생성은 추가로 `frame_number`(1부터)·`prompt`를 받는다. 기존 묶음은 저장된 `frame_number`와 방향을 유지한다. 선택적 `seed`는 ComfyUI로 저장한 묶음에서만 허용한다. 현재 생성 환경과 관계없이 묶음의 저장된 생성 방식으로 처리한다. 둘 다 큐가 비었을 때 요청한다. 완료한 항목과 실패 전 이미지를 보존한다. 내보내기는 `collection_id`·`directory`(절대 폴더 경로)를 받아 새 하위 폴더를 만들고 `directory`·`sheet`·`metadata` 경로를 반환한다. 모든 항목에 이미지가 필요하다. 정렬·원본·좌표·실패 시 파일 계약은 [에셋 제작](AssetCreation.md)을 따른다.
 
@@ -331,7 +331,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 현재 변경은 빌드·테스트·클라이언트 접속 검증을 수행하지 않았다.
 
-생성·편집·에셋 제작 도구는 저장된 생성 방식을 사용합니다. Codex 방식에서는 체크포인트·LoRA·시드·변경 강도 인자를 지정하면 오류를 반환하며, 응답에는 생성 방식과 Codex 실행 모델을 제공합니다. 공통 지침의 요청별 사본과 참고 이미지는 기존 Codex 생성 경계로 전달합니다.
+생성·편집·에셋 제작 도구는 저장된 생성 방식을 사용합니다. Codex 방식에서는 체크포인트·LoRA·시드·변경 강도 인자를 지정하면 오류를 반환하며, 응답에는 생성 방식과 Codex 실행 모델·추론 레벨을 제공합니다. 공통 지침의 요청별 사본과 참고 이미지는 기존 Codex 생성 경계로 전달합니다.
 
 ## 3D 모델링 도구
 

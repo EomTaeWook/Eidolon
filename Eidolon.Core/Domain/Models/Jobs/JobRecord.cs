@@ -19,6 +19,7 @@ namespace Eidolon.Core.Domain
         public bool RemoveBackground { get; set; }
         public GenerationBackend GenerationBackend { get; set; } = GenerationBackend.ComfyUI;
         public string CodexModel { get; set; } = string.Empty;
+        public string CodexReasoningEffort { get; set; } = string.Empty;
         public GenerationReferenceMode ReferenceMode { get; set; } = GenerationReferenceMode.None;
         public string ReferenceImageName { get; set; } = string.Empty;
         public string ReferenceImagePath { get; set; } = string.Empty;

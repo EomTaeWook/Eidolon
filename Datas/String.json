@@ -7846,5 +7846,23 @@
     "Name": "EidolonText837",
     "Kor": "\uCD5C\uC2E0 \uC815\uC2DD \uBC84\uC804 {0}",
     "Eng": "Latest stable version {0}"
+  },
+  {
+    "Id": 3917,
+    "Name": "EidolonText838",
+    "Kor": "\uCD94\uB860 \uB808\uBCA8",
+    "Eng": "Reasoning level"
+  },
+  {
+    "Id": 3918,
+    "Name": "EidolonText839",
+    "Kor": "\uBAA8\uB378 \uAE30\uBCF8\uAC12",
+    "Eng": "Model default"
+  },
+  {
+    "Id": 3919,
+    "Name": "EidolonText840",
+    "Kor": "\uB808\uBCA8\uC774 \uB192\uC744\uC218\uB85D \uC2DC\uAC04\uACFC \uC0AC\uC6A9\uB7C9\uC774 \uB298 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBAA8\uB378 \uAE30\uBCF8\uAC12\uC744 \uC120\uD0DD\uD574\uB3C4 GPT-6.3 Astra\uC758 3D \uBAA8\uB378\uB9C1\uC5D0\uB294 persistent\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4.",
+    "Eng": "Higher levels can take more time and usage. Even with Model default, GPT-6.3 Astra 3D modeling uses persistent."
   }
 ]

@@ -2,12 +2,13 @@ namespace Eidolon.Modeling
 {
     public class ModelingInput
     {
-        public ModelingInput(string codexExecutablePath, string codexModel, string outputDirectory, string sourceProjectPath, string instructions, IReadOnlyList<ModelingReference> references, int maximumTriangleCount = 0, ModelingAgent agent = ModelingAgent.Codex, string partsProjectPath = "", string engineInstallDirectory = "")
+        public ModelingInput(string codexExecutablePath, string codexModel, string codexReasoningEffort, string outputDirectory,string sourceProjectPath, string instructions, IReadOnlyList<ModelingReference> references, int maximumTriangleCount = 0, ModelingAgent agent = ModelingAgent.Codex, string partsProjectPath = "", string engineInstallDirectory = "")
         {
             ArgumentOutOfRangeException.ThrowIfNegative(maximumTriangleCount);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumTriangleCount, 1_000_000);
             CodexExecutablePath = codexExecutablePath;
             CodexModel = codexModel;
+            CodexReasoningEffort = codexReasoningEffort;
             EngineInstallDirectory = engineInstallDirectory;
             OutputDirectory = outputDirectory;
             SourceProjectPath = sourceProjectPath ?? string.Empty;
@@ -24,6 +25,11 @@ namespace Eidolon.Modeling
         }
 
         public string CodexModel
+        {
+            get;
+        }
+
+        public string CodexReasoningEffort
         {
             get;
         }

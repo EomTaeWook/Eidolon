@@ -1530,16 +1530,18 @@ namespace Eidolon.App.ViewModels
             ModelingAgent agent = SelectedModelingAgent;
             string agentExecutablePath = _checkedAgentExecutablePath;
             string agentModel = string.Empty;
+            string agentReasoningEffort = string.Empty;
             if (agent == ModelingAgent.Codex)
             {
                 agentModel = Session.Settings.CodexModel;
+                agentReasoningEffort = Session.Settings.CodexReasoningEffort;
             }
             string instructions = string.Empty;
             if (string.IsNullOrWhiteSpace(Instructions) == false)
             {
                 instructions = Instructions.Trim();
             }
-            ModelingInput input = new ModelingInput(agentExecutablePath, agentModel, outputDirectory, SourceProjectPath, instructions, references, maximumTriangleCount, agent, PartsProjectPath, Session.Settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(agentExecutablePath, agentModel, agentReasoningEffort, outputDirectory,SourceProjectPath, instructions, references, maximumTriangleCount, agent, PartsProjectPath, Session.Settings.InstallDirectory);
             EnqueueModelingInput(input, false);
             return Task.CompletedTask;
         }
@@ -1621,7 +1623,7 @@ namespace Eidolon.App.ViewModels
             }
             EnsureModelingCanQueue(cancellationToken);
             string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
-            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, outputDirectory, capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, capturedPartsProjectPath, settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, settings.CodexReasoningEffort, outputDirectory,capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, capturedPartsProjectPath, settings.InstallDirectory);
             return EnqueueModelingInput(input, true);
         }
 

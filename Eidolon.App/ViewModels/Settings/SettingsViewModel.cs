@@ -21,6 +21,8 @@ namespace Eidolon.App.ViewModels
         private string _codexModelError = string.Empty;
         public ObservableCollection<CodexModelChoice> CodexModels { get; private set; } = new ObservableCollection<CodexModelChoice>();
         public AsyncCommand RefreshCodexModelsCommand { get; private set; }
+        private CodexReasoningChoice _selectedCodexReasoning;
+        public ObservableCollection<CodexReasoningChoice> CodexReasoningChoices { get; private set; } = new ObservableCollection<CodexReasoningChoice>();
         private ThemeChoice _selectedTheme;
         private LanguageChoice _selectedLanguage;
         private GenerationBackendChoice _selectedGenerationBackend;
@@ -84,6 +86,10 @@ namespace Eidolon.App.ViewModels
                     return false;
                 }
                 if (string.Equals(CodexModel.Trim(), Session.Settings.CodexModel, StringComparison.Ordinal) == false)
+                {
+                    return true;
+                }
+                if (string.Equals(CodexReasoningEffort, Session.Settings.CodexReasoningEffort, StringComparison.Ordinal) == false)
                 {
                     return true;
                 }
@@ -151,7 +157,57 @@ namespace Eidolon.App.ViewModels
                 {
                     return;
                 }
-                CodexModel = value.Model;
+                if (CodexModel != value.Model)
+                {
+                    CodexModel = value.Model;
+                    if (value.SupportsReasoningEffort(CodexReasoningEffort) == false)
+                    {
+                        CodexReasoningEffort = string.Empty;
+                    }
+                }
+                RefreshCodexReasoningChoices();
+            }
+        }
+
+        public string CodexReasoningEffort
+        {
+            get
+            {
+                return Session.SettingsDraft.CodexReasoningEffort;
+            }
+            set
+            {
+                if (value == null)
+                {
+                    value = string.Empty;
+                }
+                if (Session.SettingsDraft.CodexReasoningEffort == value)
+                {
+                    return;
+                }
+                Session.SettingsDraft.CodexReasoningEffort = value;
+                Raise();
+                Raise(nameof(HasUnappliedGenerationBackend));
+            }
+        }
+
+        public CodexReasoningChoice SelectedCodexReasoning
+        {
+            get
+            {
+                return _selectedCodexReasoning;
+            }
+            set
+            {
+                if (Set(ref _selectedCodexReasoning, value) == false)
+                {
+                    return;
+                }
+                if (value == null)
+                {
+                    return;
+                }
+                CodexReasoningEffort = value.Effort;
             }
         }
 
@@ -223,10 +279,10 @@ namespace Eidolon.App.ViewModels
                 }
                 string selected = CodexModel.Trim();
                 CodexModels.Clear();
-                CodexModels.Add(new CodexModelChoice(string.Empty, string.Empty, _strings));
+                CodexModels.Add(new CodexModelChoice(string.Empty, string.Empty, FindCommonReasoningLevels(models), _strings));
                 foreach (CodexModelInfo model in models)
                 {
-                    CodexModels.Add(new CodexModelChoice(model.Model, model.DisplayName, _strings));
+                    CodexModels.Add(new CodexModelChoice(model.Model, model.DisplayName, model.SupportedReasoningLevels, _strings));
                 }
                 SelectCodexModel(selected);
             }
@@ -255,10 +311,43 @@ namespace Eidolon.App.ViewModels
             CodexModelChoice choice = CodexModels.FirstOrDefault(item => item.Model == model);
             if (choice == null)
             {
-                choice = new CodexModelChoice(model, model, _strings);
+                choice = new CodexModelChoice(model, model, Array.Empty<CodexReasoningLevelInfo>(), _strings);
                 CodexModels.Add(choice);
             }
             SelectedCodexModel = choice;
+        }
+
+        // The catalog does not name the CLI default model, so offer the levels every listed model accepts.
+        private List<CodexReasoningLevelInfo> FindCommonReasoningLevels(List<CodexModelInfo> models)
+        {
+            if (models.Count == 0)
+            {
+                return new List<CodexReasoningLevelInfo>();
+            }
+            return models[0].SupportedReasoningLevels
+                .Where(level => models.All(model => model.SupportedReasoningLevels.Any(other => other.Effort == level.Effort)))
+                .ToList();
+        }
+
+        private void RefreshCodexReasoningChoices()
+        {
+            string selected = CodexReasoningEffort;
+            CodexReasoningChoices.Clear();
+            CodexReasoningChoices.Add(new CodexReasoningChoice(string.Empty, null, _strings));
+            if (SelectedCodexModel != null)
+            {
+                foreach (CodexReasoningLevelInfo level in SelectedCodexModel.ReasoningLevels)
+                {
+                    CodexReasoningChoices.Add(new CodexReasoningChoice(level.Effort, level.Description, _strings));
+                }
+            }
+            CodexReasoningChoice choice = CodexReasoningChoices.FirstOrDefault(item => item.Effort == selected);
+            if (choice == null)
+            {
+                choice = new CodexReasoningChoice(selected, null, _strings);
+                CodexReasoningChoices.Add(choice);
+            }
+            SelectedCodexReasoning = choice;
         }
 
         internal Task WaitForModelsAsync()
@@ -489,6 +578,7 @@ namespace Eidolon.App.ViewModels
             settings.GenerationBackend = Session.SettingsDraft.GenerationBackend;
             settings.CodexExecutablePath = CodexExecutablePath.Trim();
             settings.CodexModel = CodexModel.Trim();
+            settings.CodexReasoningEffort = CodexReasoningEffort;
             settings.PositivePrompt = Session.SettingsDraft.PositivePrompt;
             settings.NegativePrompt = Session.SettingsDraft.NegativePrompt;
             settings.PromptPresets = new ObservableCollection<PromptPreset>(Session.SettingsDraft.PromptPresets.Select(preset => preset.Copy()));
@@ -553,7 +643,8 @@ namespace Eidolon.App.ViewModels
             PickCodexExecutableCommand = Command(PickCodexExecutableAsync, () => Session.IsClosing == false);
             RefreshCodexModelsCommand = Command(RefreshCodexModelsAsync,
                 () => Session.IsClosing == false && IsLoadingCodexModels == false);
-            CodexModels.Add(new CodexModelChoice(string.Empty, string.Empty, _strings));
+            CodexModels.Add(new CodexModelChoice(string.Empty, string.Empty, Array.Empty<CodexReasoningLevelInfo>(), _strings));
+            CodexReasoningChoices.Add(new CodexReasoningChoice(string.Empty, null, _strings));
             Themes = new List<ThemeChoice>
             {
                 new ThemeChoice(AppTheme.Light, _strings.GetString("EidolonText220")),
@@ -585,9 +676,11 @@ namespace Eidolon.App.ViewModels
         {
             Prompts.Load();
             SelectCodexModel(Session.Settings.CodexModel);
+            RefreshCodexReasoningChoices();
             SelectedGenerationBackend = GenerationBackends.First(choice => choice.Value == Session.Settings.GenerationBackend);
             Raise(nameof(CodexExecutablePath));
             Raise(nameof(CodexModel));
+            Raise(nameof(CodexReasoningEffort));
             Raise(nameof(IsCodexSelected));
             Raise(nameof(HasUnappliedGenerationBackend));
             Raise(nameof(SettingsDraft));
@@ -620,6 +713,10 @@ namespace Eidolon.App.ViewModels
             foreach (CodexModelChoice model in CodexModels)
             {
                 model.Localize(_strings);
+            }
+            foreach (CodexReasoningChoice reasoning in CodexReasoningChoices)
+            {
+                reasoning.Localize(_strings);
             }
             Raise(nameof(CodexModelsHint));
             base.Localize();

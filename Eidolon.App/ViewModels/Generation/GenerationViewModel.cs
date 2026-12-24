@@ -840,7 +840,11 @@ namespace Eidolon.App.ViewModels
             {
                 return false;
             }
-            return settings.CodexModel == Session.Settings.CodexModel;
+            if (settings.CodexModel != Session.Settings.CodexModel)
+            {
+                return false;
+            }
+            return settings.CodexReasoningEffort == Session.Settings.CodexReasoningEffort;
         }
 
         private void RefreshReferenceFeatures()
@@ -1501,6 +1505,12 @@ namespace Eidolon.App.ViewModels
                     RefreshReferenceFeatures();
                 }
                 else if (previousSettings.CodexModel != Session.Settings.CodexModel)
+                {
+                    _generationReference.InvalidateFeaturesRead();
+                    _editingReference.InvalidateFeaturesRead();
+                    RefreshReferenceFeatures();
+                }
+                else if (previousSettings.CodexReasoningEffort != Session.Settings.CodexReasoningEffort)
                 {
                     _generationReference.InvalidateFeaturesRead();
                     _editingReference.InvalidateFeaturesRead();

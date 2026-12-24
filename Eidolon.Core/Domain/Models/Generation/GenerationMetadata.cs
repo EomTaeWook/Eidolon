@@ -21,6 +21,7 @@ namespace Eidolon.Core.Domain
             RemoveBackground = job.RemoveBackground;
             GenerationBackend = job.GenerationBackend;
             CodexModel = job.CodexModel;
+            CodexReasoningEffort = job.CodexReasoningEffort;
             ReferenceMode = job.ReferenceMode;
             ReferenceImageName = job.ReferenceImageName;
             ReferenceImagePath = job.ReferenceImagePath;
@@ -55,6 +56,7 @@ namespace Eidolon.Core.Domain
         public bool RemoveBackground { get; set; }
         public GenerationBackend GenerationBackend { get; set; } = GenerationBackend.ComfyUI;
         public string CodexModel { get; set; } = string.Empty;
+        public string CodexReasoningEffort { get; set; } = string.Empty;
         public GenerationReferenceMode ReferenceMode { get; set; } = GenerationReferenceMode.None;
         public string ReferenceImageName { get; set; } = string.Empty;
         public string ReferenceImagePath { get; set; } = string.Empty;

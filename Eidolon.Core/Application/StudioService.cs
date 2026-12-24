@@ -200,6 +200,7 @@ namespace Eidolon.Core.Application
                 Kind = JobKind.Generation,
                 GenerationBackend = GenerationBackend.Codex,
                 CodexModel = settings.CodexModel.Trim(),
+                CodexReasoningEffort = settings.CodexReasoningEffort.Trim(),
                 Title = prompt.Trim(),
                 UserPrompt = prompt.Trim(),
                 BasePositivePrompt = settings.PositivePrompt,

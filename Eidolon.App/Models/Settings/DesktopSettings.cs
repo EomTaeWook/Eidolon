@@ -53,7 +53,8 @@ namespace Eidolon.App.Services
                 DefaultModelId = DefaultModelId,
                 GenerationBackend = GenerationBackend,
                 CodexExecutablePath = CodexExecutablePath,
-                CodexModel = CodexModel
+                CodexModel = CodexModel,
+                CodexReasoningEffort = CodexReasoningEffort
             };
         }
 

@@ -66,6 +66,12 @@ namespace Eidolon.Core.Infrastructure
                         }
                     }
                 }
+                if (model.SupportedReasoningLevels == null)
+                {
+                    model.SupportedReasoningLevels = new List<CodexReasoningLevelInfo>();
+                }
+                model.SupportedReasoningLevels.RemoveAll(level => level == null);
+                model.SupportedReasoningLevels.RemoveAll(level => string.IsNullOrWhiteSpace(level.Effort));
                 if (names.Add(model.Model) == true)
                 {
                     models.Add(model);

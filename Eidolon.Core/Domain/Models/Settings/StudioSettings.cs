@@ -18,6 +18,7 @@ namespace Eidolon.Core.Domain
         public GenerationBackend GenerationBackend { get; set; } = GenerationBackend.ComfyUI;
         public string CodexExecutablePath { get; set; } = string.Empty;
         public string CodexModel { get; set; } = string.Empty;
+        public string CodexReasoningEffort { get; set; } = string.Empty;
 
         public StudioSettings()
         {
@@ -37,7 +38,8 @@ namespace Eidolon.Core.Domain
                 DefaultModelId = DefaultModelId,
                 GenerationBackend = GenerationBackend,
                 CodexExecutablePath = CodexExecutablePath,
-                CodexModel = CodexModel
+                CodexModel = CodexModel,
+                CodexReasoningEffort = CodexReasoningEffort
             };
         }
 
@@ -52,6 +54,10 @@ namespace Eidolon.Core.Domain
                 throw new StudioException(StudioMessageCode.InvalidGenerationSettings);
             }
             if (CodexModel == null)
+            {
+                throw new StudioException(StudioMessageCode.InvalidGenerationSettings);
+            }
+            if (CodexReasoningEffort == null)
             {
                 throw new StudioException(StudioMessageCode.InvalidGenerationSettings);
             }
