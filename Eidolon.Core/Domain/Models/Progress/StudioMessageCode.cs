@@ -150,6 +150,10 @@ namespace Eidolon.Core.Domain
         PromptConverterNotInstalled,
         PromptConversionFailed,
         ReadingReferenceFeatures,
-        ReferenceFeaturesFailed
+        ReferenceFeaturesFailed,
+        ModelingPreparing,
+        ModelingPlanning,
+        ModelingRendering,
+        ModelingReviewing
     }
 }

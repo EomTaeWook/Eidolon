@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dignus.Collections;
 using Dignus.Log;
 
@@ -13,9 +14,10 @@ namespace Eidolon.Core.Application
         private readonly TaskCompletionSource _enqueueDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Task _worker;
-        private WorkRequest _currentRequest;
+        private ImmutableList<WorkRequest> _runningRequests = ImmutableList<WorkRequest>.Empty;
+        private int _concurrencyLimit = 1;
         private int _enqueueState;
-        private int _processing;
+        private int _lastRequestNumber;
 
         public event Action Changed;
 
@@ -23,7 +25,12 @@ namespace Eidolon.Core.Application
         {
             get
             {
-                return _requests.Count == 0 && Volatile.Read(ref _processing) == 0;
+                // 실행 목록 등록이 대기 해제보다 먼저이므로 대기 상태부터 읽어야 시작 중인 요청을 놓치지 않는다.
+                if (_requests.Any(request => request.IsPending == true) == true)
+                {
+                    return false;
+                }
+                return Volatile.Read(ref _runningRequests).Count == 0;
             }
         }
 
@@ -31,7 +38,7 @@ namespace Eidolon.Core.Application
         {
             get
             {
-                WorkRequest request = Volatile.Read(ref _currentRequest);
+                WorkRequest request = Volatile.Read(ref _runningRequests).FirstOrDefault();
                 if (request == null)
                 {
                     return string.Empty;
@@ -40,23 +47,43 @@ namespace Eidolon.Core.Application
             }
         }
 
+        public int ConcurrencyLimit
+        {
+            get
+            {
+                return Volatile.Read(ref _concurrencyLimit);
+            }
+            set
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+                Volatile.Write(ref _concurrencyLimit, value);
+                _signal.Release();
+            }
+        }
+
         public StudioWorkQueue()
         {
             _worker = Task.Run(ProcessAsync);
         }
 
-        public IReadOnlyList<string> GetPendingTitles()
+        public IReadOnlyList<WorkRequest> GetPendingRequests()
         {
-            return _requests.Select(request => request.Title).ToArray();
+            return _requests.Where(request => request.IsPending == true).ToArray();
         }
 
-        public void Enqueue(string title, Func<CancellationToken, Task> execute, Action discarded = null)
+        public IReadOnlyList<WorkRequest> GetRunningRequests()
+        {
+            return Volatile.Read(ref _runningRequests);
+        }
+
+        public WorkRequest Enqueue(string title, bool isConcurrent, Func<CancellationToken, Task> execute, Action discarded = null)
         {
             ArgumentNullException.ThrowIfNull(execute);
+            WorkRequest request = new(Interlocked.Increment(ref _lastRequestNumber), title, isConcurrent, execute, discarded);
             EnterEnqueue();
             try
             {
-                _requests.Add(new WorkRequest(title, execute, discarded));
+                _requests.Add(request);
                 _signal.Release();
             }
             finally
@@ -67,6 +94,7 @@ namespace Eidolon.Core.Application
                 }
             }
             Changed?.Invoke();
+            return request;
         }
 
         private void EnterEnqueue()
@@ -85,90 +113,128 @@ namespace Eidolon.Core.Application
             }
         }
 
-        public Task CancelCurrentAsync()
+        public bool DiscardPending(string requestId)
         {
-            return CancelCurrentAsync(null);
-        }
-
-        public Task CancelCurrentAsync(string expectedTitle)
-        {
-            WorkRequest request = Volatile.Read(ref _currentRequest);
-            if (expectedTitle != null)
-            {
-                if (request == null)
-                {
-                    throw new ArgumentException("The requested work is no longer running.", nameof(expectedTitle));
-                }
-                if (string.Equals(request.Title, expectedTitle, StringComparison.Ordinal) == false)
-                {
-                    throw new ArgumentException("The current work changed. Read the current status again.", nameof(expectedTitle));
-                }
-            }
+            WorkRequest request = _requests.FirstOrDefault(pending => pending.Id == requestId);
             if (request == null)
             {
-                return Task.CompletedTask;
+                return false;
             }
-            return request.CancelAsync();
+            if (request.DiscardPending() == false)
+            {
+                return false;
+            }
+            _signal.Release();
+            Changed?.Invoke();
+            return true;
         }
 
         public void ClearPending()
         {
-            while (_requests.TryRead(out WorkRequest request) == true)
+            foreach (WorkRequest request in _requests)
             {
-                request.Discard();
+                request.DiscardPending();
             }
+            _signal.Release();
             Changed?.Invoke();
         }
 
         private async Task ProcessAsync()
         {
+            List<Task> executions = new();
             try
             {
                 while (true)
                 {
                     await _signal.WaitAsync(_lifetime.Token).ConfigureAwait(false);
-                    Volatile.Write(ref _processing, 1);
-                    if (_requests.TryRead(out WorkRequest request) == false)
-                    {
-                        Volatile.Write(ref _processing, 0);
-                        Changed?.Invoke();
-                        continue;
-                    }
-                    using CancellationTokenSource currentLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-                    request.StartCancellation(currentLifetime);
-                    Volatile.Write(ref _currentRequest, request);
-                    try
-                    {
-                        Changed?.Invoke();
-                        currentLifetime.Token.ThrowIfCancellationRequested();
-                        await request.Execute(currentLifetime.Token).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (currentLifetime.IsCancellationRequested == true)
-                    {
-                        request.Discard();
-                    }
-                    catch (Exception error)
-                    {
-                        LogHelper.Error(error);
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            await request.FinishAsync().ConfigureAwait(false);
-                        }
-                        catch (Exception error)
-                        {
-                            LogHelper.Error(error);
-                        }
-                        Volatile.Write(ref _currentRequest, null);
-                        Volatile.Write(ref _processing, 0);
-                        Changed?.Invoke();
-                    }
+                    executions.RemoveAll(execution => execution.IsCompleted == true);
+                    StartPendingRequests(executions);
                 }
             }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested == true)
             {
+            }
+            finally
+            {
+                await Task.WhenAll(executions).ConfigureAwait(false);
+            }
+        }
+
+        private void StartPendingRequests(List<Task> executions)
+        {
+            // 대기열에서 꺼내는 곳은 이 작업자뿐이므로 확인한 맨 앞 요청이 꺼낼 때까지 바뀌지 않는다.
+            while (_requests.Count > 0)
+            {
+                WorkRequest request = _requests.Peek();
+                if (request.IsPending == true)
+                {
+                    if (CanStart(request) == false)
+                    {
+                        return;
+                    }
+                    ImmutableInterlocked.Update(ref _runningRequests, running => running.Add(request));
+                    if (request.TryStart() == true)
+                    {
+                        executions.Add(ExecuteAsync(request));
+                    }
+                    else
+                    {
+                        ImmutableInterlocked.Update(ref _runningRequests, running => running.Remove(request));
+                    }
+                }
+                _requests.Read();
+            }
+        }
+
+        private bool CanStart(WorkRequest request)
+        {
+            ImmutableList<WorkRequest> running = Volatile.Read(ref _runningRequests);
+            if (running.Count == 0)
+            {
+                return true;
+            }
+            if (request.IsConcurrent == false)
+            {
+                return false;
+            }
+            if (running.Any(item => item.IsConcurrent == false) == true)
+            {
+                return false;
+            }
+            return running.Count < ConcurrencyLimit;
+        }
+
+        private async Task ExecuteAsync(WorkRequest request)
+        {
+            using CancellationTokenSource requestLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            request.StartCancellation(requestLifetime);
+            try
+            {
+                Changed?.Invoke();
+                requestLifetime.Token.ThrowIfCancellationRequested();
+                await request.Execute(requestLifetime.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (requestLifetime.IsCancellationRequested == true)
+            {
+                request.Discard();
+            }
+            catch (Exception error)
+            {
+                LogHelper.Error(error);
+            }
+            finally
+            {
+                try
+                {
+                    await request.FinishAsync().ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    LogHelper.Error(error);
+                }
+                ImmutableInterlocked.Update(ref _runningRequests, running => running.Remove(request));
+                _signal.Release();
+                Changed?.Invoke();
             }
         }
 

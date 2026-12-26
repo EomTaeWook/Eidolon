@@ -304,6 +304,14 @@ namespace Eidolon.App.Localization
                     return "EidolonText734";
                 case StudioMessageCode.ReferenceFeaturesFailed:
                     return "EidolonText736";
+                case StudioMessageCode.ModelingPreparing:
+                    return "EidolonText757";
+                case StudioMessageCode.ModelingPlanning:
+                    return "EidolonText758";
+                case StudioMessageCode.ModelingRendering:
+                    return "EidolonText759";
+                case StudioMessageCode.ModelingReviewing:
+                    return "EidolonText760";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(code), code, null);
             }

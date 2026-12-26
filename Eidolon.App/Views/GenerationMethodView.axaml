@@ -46,6 +46,9 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <TextBlock Text="{DynamicResource EidolonText840}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="{DynamicResource EidolonText841}" Classes="label" />
+            <NumericUpDown Value="{Binding CodexConcurrentJobs, Mode=TwoWay}" Minimum="{Binding MinimumCodexConcurrentJobs}" Maximum="{Binding MaximumCodexConcurrentJobs}" Increment="1" FormatString="0" MinHeight="42" />
+            <TextBlock Text="{DynamicResource EidolonText842}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
             <TextBlock Text="{DynamicResource EidolonText529}" Classes="label" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox Classes="folderPath" Text="{Binding CodexExecutablePath, Mode=TwoWay}" PlaceholderText="{DynamicResource EidolonText530}" ToolTip.Tip="{Binding CodexExecutablePath}" />

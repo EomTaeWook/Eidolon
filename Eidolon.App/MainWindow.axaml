@@ -321,7 +321,7 @@
           </Grid>
         </Grid>
         <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding Session.ActiveRequestTitle}" IsVisible="{Binding Session.IsBusy}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Session.ActiveRequestTitle}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Session.RunningRequestsCaption}" IsVisible="{Binding Session.IsBusy}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Session.RunningRequestsCaption}" TextWrapping="NoWrap" VerticalAlignment="Center" />
           <Grid IsVisible="{Binding !Session.IsBusy}">
             <TextBlock Text="{Binding Updates.StatusCaption}" IsVisible="{Binding Updates.IsBusy}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Updates.StatusCaption}" TextWrapping="NoWrap" VerticalAlignment="Center" />
             <Grid IsVisible="{Binding !Updates.IsBusy}">

@@ -93,6 +93,10 @@ namespace Eidolon.App.ViewModels
                 {
                     return true;
                 }
+                if (CodexConcurrentJobs != Session.Settings.CodexConcurrentJobs)
+                {
+                    return true;
+                }
                 return string.Equals(CodexExecutablePath.Trim(), Session.Settings.CodexExecutablePath,
                     StringComparison.OrdinalIgnoreCase) == false;
             }
@@ -186,6 +190,40 @@ namespace Eidolon.App.ViewModels
                     return;
                 }
                 Session.SettingsDraft.CodexReasoningEffort = value;
+                Raise();
+                Raise(nameof(HasUnappliedGenerationBackend));
+            }
+        }
+
+        public decimal MinimumCodexConcurrentJobs
+        {
+            get
+            {
+                return DesktopSettings.MinimumCodexConcurrentJobs;
+            }
+        }
+
+        public decimal MaximumCodexConcurrentJobs
+        {
+            get
+            {
+                return DesktopSettings.MaximumCodexConcurrentJobs;
+            }
+        }
+
+        public int CodexConcurrentJobs
+        {
+            get
+            {
+                return Session.SettingsDraft.CodexConcurrentJobs;
+            }
+            set
+            {
+                if (Session.SettingsDraft.CodexConcurrentJobs == value)
+                {
+                    return;
+                }
+                Session.SettingsDraft.CodexConcurrentJobs = value;
                 Raise();
                 Raise(nameof(HasUnappliedGenerationBackend));
             }
@@ -579,6 +617,7 @@ namespace Eidolon.App.ViewModels
             settings.CodexExecutablePath = CodexExecutablePath.Trim();
             settings.CodexModel = CodexModel.Trim();
             settings.CodexReasoningEffort = CodexReasoningEffort;
+            settings.CodexConcurrentJobs = CodexConcurrentJobs;
             settings.PositivePrompt = Session.SettingsDraft.PositivePrompt;
             settings.NegativePrompt = Session.SettingsDraft.NegativePrompt;
             settings.PromptPresets = new ObservableCollection<PromptPreset>(Session.SettingsDraft.PromptPresets.Select(preset => preset.Copy()));
@@ -601,6 +640,14 @@ namespace Eidolon.App.ViewModels
                 }
                 Session.Status = _strings.GetString("EidolonText235");
             });
+        }
+
+        internal void ApplyCodexConcurrentJobs(int concurrentJobs)
+        {
+            DesktopSettings settings = Session.Settings.Copy();
+            settings.CodexConcurrentJobs = concurrentJobs;
+            Session.SaveSettings(settings);
+            CodexConcurrentJobs = concurrentJobs;
         }
 
         internal DesktopSettings CreateEngineSettings()
@@ -681,6 +728,7 @@ namespace Eidolon.App.ViewModels
             Raise(nameof(CodexExecutablePath));
             Raise(nameof(CodexModel));
             Raise(nameof(CodexReasoningEffort));
+            Raise(nameof(CodexConcurrentJobs));
             Raise(nameof(IsCodexSelected));
             Raise(nameof(HasUnappliedGenerationBackend));
             Raise(nameof(SettingsDraft));

@@ -10,9 +10,12 @@ namespace Eidolon.App.Presenters
     [Injectable(Dignus.DependencyInjection.LifeScope.Singleton)]
     public class StudioWorkPresenter : IAsyncDisposable
     {
+        private const int MaximumRecentWorks = 20;
+
         private readonly StudioWorkQueue _queue;
         private readonly StringHelper _strings;
-        private CancellationTokenSource _workLifetime;
+        private readonly List<RunningWork> _runningWorks = new List<RunningWork>();
+        private readonly List<FinishedWork> _recentWorks = new List<FinishedWork>();
         private IProgress<WorkProgress> _progress;
         private bool _closing;
         private CancellationTokenSource _scheduledDelay;
@@ -50,11 +53,44 @@ namespace Eidolon.App.Presenters
             }
         }
 
+        public int RunningCount
+        {
+            get
+            {
+                return _runningWorks.Count;
+            }
+        }
+
+        public WorkProgress LatestProgress
+        {
+            get
+            {
+                if (_runningWorks.Count == 0)
+                {
+                    return null;
+                }
+                return _runningWorks[0].LatestProgress;
+            }
+        }
+
+        // 단독으로 실행하는 요청의 진행 통로다. 함께 실행하는 요청은 실행 콜백이 받은 진행 통로를 사용한다.
         public IProgress<WorkProgress> Progress
         {
             get
             {
                 return _progress;
+            }
+        }
+
+        public int ConcurrencyLimit
+        {
+            get
+            {
+                return _queue.ConcurrencyLimit;
+            }
+            set
+            {
+                _queue.ConcurrencyLimit = value;
             }
         }
 
@@ -65,20 +101,56 @@ namespace Eidolon.App.Presenters
             _queue.Changed += OnQueueChanged;
         }
 
-        public IReadOnlyList<string> GetPendingTitles()
+        public IReadOnlyList<WorkRequest> GetPendingRequests()
         {
-            return _queue.GetPendingTitles();
+            return _queue.GetPendingRequests();
         }
 
-        public void Enqueue(string title, Func<CancellationToken, Task> action, Action discarded = null)
+        public IReadOnlyList<WorkRequest> GetRunningRequests()
+        {
+            return _queue.GetRunningRequests();
+        }
+
+        // 조회하는 동안에도 작업자가 요청을 옮기므로 대기·실행 순서로 읽고 요청마다 가장 나중 상태 하나만 남긴다.
+        public WorkSnapshot GetSnapshot()
+        {
+            IReadOnlyList<WorkRequest> pendingRequests = _queue.GetPendingRequests();
+            IReadOnlyList<WorkRequest> startedRequests = _queue.GetRunningRequests();
+            HashSet<string> startedIds = startedRequests.Select(request => request.Id).ToHashSet();
+            HashSet<string> finishedIds = _recentWorks.Select(work => work.RequestId).ToHashSet();
+            return new WorkSnapshot(pendingRequests.Where(request => startedIds.Contains(request.Id) == false).ToArray(), startedRequests.Where(request => finishedIds.Contains(request.Id) == false).ToArray(), _recentWorks.ToArray());
+        }
+
+        public WorkProgress GetProgress(string requestId)
+        {
+            RunningWork work = _runningWorks.FirstOrDefault(running => running.Request.Id == requestId);
+            if (work == null)
+            {
+                return null;
+            }
+            return work.LatestProgress;
+        }
+
+        public WorkRequest Enqueue(string title, Func<CancellationToken, Task> action, Action discarded = null)
+        {
+            return Enqueue(title, false, (progress, token) => action(token), discarded);
+        }
+
+        public WorkRequest Enqueue(string title, bool isConcurrent, Func<IProgress<WorkProgress>, CancellationToken, Task> action, Action discarded = null)
         {
             if (_closing == true)
             {
                 throw new ObjectDisposedException(nameof(StudioWorkPresenter));
             }
-            _queue.Enqueue(title, token => ExecuteQueuedAsync(action, token), discarded);
+            WorkRequest request = null;
+            request = _queue.Enqueue(title, isConcurrent, token => ExecuteQueuedAsync(() => RunAsync(request, action, token)), () =>
+            {
+                RecordDiscarded(() => request);
+                discarded?.Invoke();
+            });
             QueueChanged?.Invoke();
             LogHelper.Info(_strings.GetString("EidolonText247") + " " + title);
+            return request;
         }
 
         public void ScheduleWhenIdle(string title, Func<CancellationToken, Task> action)
@@ -156,20 +228,40 @@ namespace Eidolon.App.Presenters
             }
         }
 
+        // 실행 직전에 취소된 요청은 작업자 스레드에서 폐기되므로 기록은 UI 스레드에서 남긴다.
+        private void RecordDiscarded(Func<WorkRequest> getRequest)
+        {
+            if (Dispatcher.UIThread.CheckAccess() == true)
+            {
+                RecordFinished(getRequest(), StudioWorkState.Cancelled, null);
+                return;
+            }
+            Dispatcher.UIThread.Post(() => RecordFinished(getRequest(), StudioWorkState.Cancelled, null));
+        }
+
+        private void RecordFinished(WorkRequest request, StudioWorkState state, Exception failure)
+        {
+            _recentWorks.Insert(0, new FinishedWork(request.Id, request.Title, state, failure));
+            if (_recentWorks.Count > MaximumRecentWorks)
+            {
+                _recentWorks.RemoveAt(MaximumRecentWorks);
+            }
+        }
+
+        public bool DiscardPending(string requestId)
+        {
+            if (_queue.DiscardPending(requestId) == false)
+            {
+                return false;
+            }
+            QueueChanged?.Invoke();
+            return true;
+        }
+
         public void ClearPending()
         {
             _queue.ClearPending();
             QueueChanged?.Invoke();
-        }
-
-        public Task CancelCurrentAsync()
-        {
-            return _queue.CancelCurrentAsync();
-        }
-
-        public Task CancelCurrentAsync(string expectedTitle)
-        {
-            return _queue.CancelCurrentAsync(expectedTitle);
         }
 
         private void OnQueueChanged()
@@ -185,37 +277,42 @@ namespace Eidolon.App.Presenters
             });
         }
 
-        private async Task ExecuteQueuedAsync(Func<CancellationToken, Task> action, CancellationToken token)
+        private async Task ExecuteQueuedAsync(Func<Task> run)
         {
-            Task work = await Dispatcher.UIThread.InvokeAsync<Task>(() => RunAsync(action, token));
+            Task work = await Dispatcher.UIThread.InvokeAsync<Task>(run);
             await work.ConfigureAwait(false);
         }
 
-        private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token)
+        private async Task RunAsync(WorkRequest request, Func<IProgress<WorkProgress>, CancellationToken, Task> action, CancellationToken token)
         {
-            CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
-            _workLifetime = lifetime;
-            _progress = new Progress<WorkProgress>(progress =>
+            RunningWork work = new RunningWork(request);
+            IProgress<WorkProgress> progress = new Progress<WorkProgress>(value =>
             {
                 if (_closing == true)
                 {
                     return;
                 }
-                if (lifetime != _workLifetime)
+                if (_runningWorks.Contains(work) == false)
                 {
                     return;
                 }
-                ProgressChanged?.Invoke(progress);
+                work.LatestProgress = value;
+                ProgressChanged?.Invoke(value);
             });
+            _runningWorks.Add(work);
+            if (request.IsConcurrent == false)
+            {
+                _progress = progress;
+            }
             StudioWorkState state = StudioWorkState.Succeeded;
             Exception failure = null;
             try
             {
                 Started?.Invoke();
-                lifetime.Token.ThrowIfCancellationRequested();
-                await action(lifetime.Token);
+                token.ThrowIfCancellationRequested();
+                await action(progress, token);
             }
-            catch (OperationCanceledException) when (lifetime.IsCancellationRequested == true)
+            catch (OperationCanceledException) when (token.IsCancellationRequested == true)
             {
                 state = StudioWorkState.Cancelled;
             }
@@ -227,9 +324,12 @@ namespace Eidolon.App.Presenters
             }
             finally
             {
-                _workLifetime = null;
-                _progress = null;
-                lifetime.Dispose();
+                _runningWorks.Remove(work);
+                if (request.IsConcurrent == false)
+                {
+                    _progress = null;
+                }
+                RecordFinished(request, state, failure);
                 Finished?.Invoke(state, failure);
             }
         }

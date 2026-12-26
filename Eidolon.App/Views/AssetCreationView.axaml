@@ -141,9 +141,18 @@
           <TextBox Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="{DynamicResource EidolonText641}" Height="80" ScrollViewer.VerticalScrollBarVisibility="Auto" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <Button Content="{DynamicResource EidolonText631}" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+          <Button Content="{DynamicResource EidolonText631}" Command="{Binding CancelCommand}" IsVisible="{Binding IsDisplayedCollectionRunning}" HorizontalAlignment="Right" VerticalAlignment="Center" />
           <Button Grid.Column="1" Content="{DynamicResource EidolonText617}" Command="{Binding CreateCommand}" Classes="primary" MinHeight="40" />
         </Grid>
+        <ScrollViewer MaxHeight="112" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !!OtherRunningCollections.Count}">
+          <ItemsControl ItemsSource="{Binding OtherRunningCollections}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RunningWorkViewModel">
+                <views:RunningWorkView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
         <views:PendingWorkView DataContext="{Binding Session}" />
       </StackPanel>
     </Border>

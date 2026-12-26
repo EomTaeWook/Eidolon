@@ -34,9 +34,10 @@ namespace Eidolon.App.Mcp
         private readonly AssetCreationViewModel _creation;
         private readonly AssetCreationService _assetService;
         private readonly ModelingViewModel _modeling;
+        private readonly SettingsViewModel _settings;
         private readonly JsonSerializerOptions _assetJson = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
 
-        public McpService(StudioSession session, AssetsViewModel assets, GenerationViewModel generation, JobStore jobs, ISeedProvider seeds, StringHelper strings, AssetCreationViewModel creation, AssetCreationService assetService, TrainingViewModel training, StudioWorkPresenter work, ModelingViewModel modeling)
+        public McpService(StudioSession session, AssetsViewModel assets, GenerationViewModel generation, JobStore jobs, ISeedProvider seeds, StringHelper strings, AssetCreationViewModel creation, AssetCreationService assetService, TrainingViewModel training, StudioWorkPresenter work, ModelingViewModel modeling, SettingsViewModel settings)
         {
             _session = session;
             _assets = assets;
@@ -49,21 +50,25 @@ namespace Eidolon.App.Mcp
             _creation = creation;
             _assetService = assetService;
             _modeling = modeling;
+            _settings = settings;
         }
 
         public IReadOnlyList<McpTool> CreateTools()
         {
             return new[]
             {
-                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to two revisions and five Codex calls in total. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true and request_id for acceptance only. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
+                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to two revisions and five Codex calls in total. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true, request_id and work_id for acceptance only. Use request_id for the result and work_id to cancel. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path and triangle_count, plus project_path for results from the built-in engine. If review_incomplete is true, render review stopped early and the last accepted model was saved. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_status",
-                    "Read Eidolon readiness, current work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. Poll after enqueueing any work. For current-work cancellation pass this response's exact active_request to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard waiting requests without stopping the active one. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
+                    "Read Eidolon readiness, running work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. active_requests lists every running request in start order as work_id and title, and active_request is the title of the first of them. Each item adds its own status, progress_percent and indeterminate once it reports progress. waiting_requests lists waiting requests as work_id and title in start order; pending_requests lists the same requests as titles only. recent_requests lists up to 20 requests that ended since the app started, newest first, with state succeeded, cancelled or failed and an error for failures; waiting requests discarded before they started are listed as cancelled. Each work_id appears in only one of these lists. work_id is unique per request; image, view, training and 3D modeling tools return the same work_id on acceptance. Codex image requests run together up to codex_concurrent_jobs; all other work runs alone. While several requests run, the top-level status shows only their count and its progress is indeterminate. Poll after enqueueing any work. To cancel one running or waiting request pass its work_id to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard all waiting requests without stopping active work. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
                 {
                     ReadOnly = true,
                     Idempotent = true,
                     OpenWorld = false
                 }, GetStatusAsync),
+                new McpTool(new McpToolDefinition("eidolon_set_concurrent_jobs",
+                    "Change how many Codex image requests run together and save it as the same setting shown in the app. Call this only when the user asked to change it; higher values use the Codex limits faster. Applies immediately: raising it starts waiting image requests, lowering it lets running requests finish. It does not affect ComfyUI, training, 3D modeling or maintenance work, which always run alone. Rejected while maintenance or a scheduled settings change is in progress. Other settings are unchanged. Returns codex_concurrent_jobs and previous_codex_concurrent_jobs.",
+                    ConcurrentJobsSchema()) { ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false }, SetConcurrentJobsAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_models",
                     "List available checkpoints and LoRAs with asset IDs, engine filenames, compatible families, trigger words and prompt_guidance. Before ComfyUI image generation or editing, read the target checkpoint's prompt_guidance, using selected_model_id when model_id is omitted. For a saved ComfyUI asset collection, use its captured checkpoint's guidance when regenerating a view. Guidance is matched by filename, not a verified weight identity; renamed or custom checkpoints require their own model card. A shared SDXL family does not imply shared quality, rating or source tags. Model and LoRA families must match.")
                 {
@@ -83,16 +88,16 @@ namespace Eidolon.App.Mcp
                     "Queue one new or continued LoRA training job from local image files or folders without opening a file picker. Requires name, trigger_word and at least one image in white_images or black_images. Optional resume_lora_id is an existing LoRA ID from eidolon_list_models, with the same family and local runtime as the checkpoint. It loads the existing weights and rank, then trains on the supplied images; previous images are not automatically included. The optimizer and schedule start fresh, and the result is saved as a new LoRA while preserving the original. Omit resume_lora_id to start a new LoRA regardless of UI continuation settings. Both background groups train together into one LoRA; only transparent areas are filled with the group's color. Folder paths include supported images in subfolders. Uses the local ComfyUI training runtime and requires an NVIDIA GPU, even when the saved image-generation backend is Codex. Omitting model_id uses the UI checkpoint; steps defaults to 1000 and means additional steps when continuing. Optional description MUST be in English as detailed comma-separated tags or short tag phrases. Existing sibling .txt captions and Eidolon metadata take precedence over description. Original images and captions are preserved. Returns acceptance, not completion; poll eidolon_get_status, then eidolon_list_models for the trained LoRA. Does not change UI training inputs or saved settings.",
                     TrainingSchema()), TrainLoraAsync),
                 new McpTool(new McpToolDefinition("eidolon_cancel_training",
-                    "Request cancellation of the currently running LoRA training immediately through the existing UI cancellation path, without waiting in the work queue. First read eidolon_get_status, require can_cancel_training=true, and pass its exact active_request string, including any localized prefix. The current title must still match. Rejects idle, non-training, already-cancelling, closing and final LoRA registration states. Does not remove pending requests, delete files or cancel image generation. accepted=true and cancellation_requested=true mean the cancellation signal was requested, not that training and engine recovery have finished. Poll eidolon_get_status for completion or errors.",
+                    "Request cancellation of the currently running LoRA training immediately through the existing UI cancellation path, without waiting in the work queue. First read eidolon_get_status, require can_cancel_training=true, and pass the work_id of the running training from active_requests. That request must still be running. Older clients may pass its exact title as active_request instead. Rejects idle, non-training, already-cancelling, closing and final LoRA registration states. Does not remove pending requests, delete files or cancel image generation. accepted=true and cancellation_requested=true mean the cancellation signal was requested, not that training and engine recovery have finished. Poll eidolon_get_status for completion or errors.",
                     CancelWorkSchema()) { ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false }, CancelTrainingAsync),
                 new McpTool(new McpToolDefinition("eidolon_cancel_work",
-                    "Request cancellation of the currently running shared work, including image generation, reference generation, editing, local prompt conversion, LoRA training, multi-view creation, resume, regeneration and queued model maintenance. Read eidolon_get_status, require can_cancel_work=true, and pass its exact active_request title. Runs immediately outside the work queue and verifies the title again at the queue owner. Uses training's existing cancellation path and rejects final LoRA registration. UI and other MCP clients share this work queue. Does not discard pending requests or roll back completed writes or deletions. accepted=true means cancellation was signalled, not that processes, file operations or engine recovery have finished. Poll status. A title is not a unique job ID. For an unfinished HTTP query or export use notifications/cancelled with that call's JSON-RPC request ID.",
+                    "Cancel one shared work request that is running or still waiting, including image generation, reference generation, editing, local prompt conversion, LoRA training, multi-view creation, resume, regeneration and queued model maintenance. Pass the work_id returned on acceptance or listed in active_requests or waiting_requests of eidolon_get_status. Older clients may instead pass the exact title of a running request as active_request; it is accepted only when exactly one running request has that title. Running work also requires can_cancel_work=true. Only that request is affected, even when several requests share the same title. Runs immediately outside the work queue and rejects a work_id that has already finished. was_waiting=true means the request was discarded before it started. Uses training's existing cancellation path and rejects final LoRA registration. UI and other MCP clients share this work queue. Does not affect other requests or roll back completed writes or deletions. For running work accepted=true means cancellation was signalled, not that processes, file operations or engine recovery have finished. Poll status. For an unfinished HTTP query or export use notifications/cancelled with that call's JSON-RPC request ID.",
                     CancelWorkSchema()) { ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false }, CancelWorkAsync),
                 new McpTool(new McpToolDefinition("eidolon_clear_pending",
-                    "Discard all requests currently waiting in the shared work queue, including UI and other MCP clients' pending work. Runs immediately without waiting behind the active work. Does not cancel active work, completed work or scheduled connection-setting changes. Read eidolon_get_status.pending_requests first. To stop both waiting and active work, clear pending requests first, refresh status, then cancel the current work. Completed files are preserved; discarding a prepared multi-view request marks its unfinished collection as cancelled. Poll status after the response.")
+                    "Discard all requests currently waiting in the shared work queue, including UI and other MCP clients' pending work. Runs immediately without waiting behind the active work. Does not cancel active work, completed work or scheduled connection-setting changes. Read eidolon_get_status.waiting_requests first; discarded requests then appear as cancelled in recent_requests. To stop both waiting and active work, clear pending requests first, refresh status, then cancel each work_id in active_requests. Completed files are preserved; discarding a prepared multi-view request marks its unfinished collection as cancelled. Poll status after the response.")
                 { ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false }, ClearPendingAsync),
                 new McpTool(new McpToolDefinition("eidolon_generate_image",
-                    "Queue text-to-image generation, optionally with a reference image. Accept prompt as tags, descriptive phrases or natural-language sentences. For ComfyUI, an installed local converter adapts prompt to the captured checkpoint in the work queue; without it, provide English input already suited to that model. Codex receives prompt directly without local conversion. Keep positive_prompt and negative_prompt in English using the target model's format. Read eidolon_get_instructions first; for ComfyUI, follow the target checkpoint prompt_guidance from eidolon_list_models rather than a universal tag template. Specify the subject, appearance, pose, composition, viewpoint, style, materials, colors, lighting and background in relevant detail; put unwanted elements in negative_prompt. Returns accepted and the fixed seed, not a completed image. Poll eidolon_get_status then eidolon_list_images. Uses saved instructions unless positive_prompt or negative_prompt is provided. Omitting model_id uses the UI model; omitting lora_ids uses compatible selected UI LoRAs. An empty lora_ids array disables LoRAs for this request. Does not change UI inputs or saved settings. With reference_path, preservation_prompt is the caller-confirmed final preservation text: provide suitable English for ComfyUI and resolve conflicts with requested changes before submitting. An explicit empty string skips preservation. If omitted, clients declaring sampling can use MCP 2026-07-28 input_required/inputResponses/requestState or the official 2025 initialized Streamable HTTP POST SSE round trip; other clients must provide preservation_prompt. No generation is queued until this round trip is complete. Acceptance echoes the captured preservation text; final application is recorded in result PositivePrompt.",
+                    "Queue text-to-image generation, optionally with a reference image. Accept prompt as tags, descriptive phrases or natural-language sentences. For ComfyUI, an installed local converter adapts prompt to the captured checkpoint in the work queue; without it, provide English input already suited to that model. Codex receives prompt directly without local conversion. Keep positive_prompt and negative_prompt in English using the target model's format. Read eidolon_get_instructions first; for ComfyUI, follow the target checkpoint prompt_guidance from eidolon_list_models rather than a universal tag template. Specify the subject, appearance, pose, composition, viewpoint, style, materials, colors, lighting and background in relevant detail; put unwanted elements in negative_prompt. Returns accepted, work_id and the fixed seed, not a completed image. Poll eidolon_get_status then eidolon_list_images. Uses saved instructions unless positive_prompt or negative_prompt is provided. Omitting model_id uses the UI model; omitting lora_ids uses compatible selected UI LoRAs. An empty lora_ids array disables LoRAs for this request. Does not change UI inputs or saved settings. With reference_path, preservation_prompt is the caller-confirmed final preservation text: provide suitable English for ComfyUI and resolve conflicts with requested changes before submitting. An explicit empty string skips preservation. If omitted, clients declaring sampling can use MCP 2026-07-28 input_required/inputResponses/requestState or the official 2025 initialized Streamable HTTP POST SSE round trip; other clients must provide preservation_prompt. No generation is queued until this round trip is complete. Acceptance echoes the captured preservation text; final application is recorded in result PositivePrompt.",
                     ImageSchema(false)), GenerateImageAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_images",
                     "Read generated PNG paths and stored generation metadata from the current output folder, newest first. JSON metadata may be absent. Paths refer to local files; this tool does not transfer image bytes.")
@@ -111,7 +116,7 @@ namespace Eidolon.App.Mcp
                     Idempotent = true,
                     OpenWorld = false
                 }, ListImagesAsync),
-                new McpTool(new McpToolDefinition("eidolon_create_views", "Queue exactly four views using GPT through the existing Codex CLI image generation path, regardless of the saved image generation backend. Uses the saved Codex execution model and instructions without changing saved settings. The order is front, anatomical right side, anatomical left side, back. Only the camera moves; preserve the reference pose, geometry, proportions and equipment on their original anatomical sides. Right and left are separate true side views, never mirrored copies. Side cameras are exactly 90 degrees from the front and back is 180 degrees; no diagonal or mixed views. Only reference_path is required; prompt is optional. Describe appearance, materials, colors and style in clear English without changing the required viewpoints or pose. Read saved instructions with eidolon_get_instructions. Frame size defaults to 1024. Sheet columns default to 4 and accept integers from 1 to 4. model_id, lora_ids, seed and change_strength are not supported. These are AI reference images, not geometrically verified projections; review each result. Returns collection_id; poll eidolon_get_asset_collection.", AssetCreationSchema()), CreateViewsAsync),
+                new McpTool(new McpToolDefinition("eidolon_create_views", "Queue exactly four views using GPT through the existing Codex CLI image generation path, regardless of the saved image generation backend. Uses the saved Codex execution model and instructions without changing saved settings. The order is front, anatomical right side, anatomical left side, back. Only the camera moves; preserve the reference pose, geometry, proportions and equipment on their original anatomical sides. Right and left are separate true side views, never mirrored copies. Side cameras are exactly 90 degrees from the front and back is 180 degrees; no diagonal or mixed views. Only reference_path is required; prompt is optional. Describe appearance, materials, colors and style in clear English without changing the required viewpoints or pose. Read saved instructions with eidolon_get_instructions. Frame size defaults to 1024. Sheet columns default to 4 and accept integers from 1 to 4. model_id, lora_ids, seed and change_strength are not supported. These are AI reference images, not geometrically verified projections; review each result. Returns work_id and collection_id; poll eidolon_get_asset_collection.", AssetCreationSchema()), CreateViewsAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_asset_collection", "Read a collection state and ordered frame paths, prompts, seeds and errors.",
                     CollectionSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetAssetCollectionAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_asset_collections", "List the latest 20 asset collections with IDs and completion counts.")
@@ -124,6 +129,43 @@ namespace Eidolon.App.Mcp
             };
         }
 
+        private JsonObject ConcurrentJobsSchema()
+        {
+            return new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject
+                {
+                    ["codex_concurrent_jobs"] = new JsonObject { ["type"] = "integer", ["minimum"] = DesktopSettings.MinimumCodexConcurrentJobs, ["maximum"] = DesktopSettings.MaximumCodexConcurrentJobs, ["description"] = "Number of Codex image requests that may run together." }
+                },
+                ["required"] = new JsonArray("codex_concurrent_jobs"),
+                ["additionalProperties"] = false
+            };
+        }
+
+        private Task<McpToolResult> SetConcurrentJobsAsync(JsonObject arguments, CancellationToken token)
+        {
+            return ExecuteAssetAsync(() => OnUiAsync(() =>
+            {
+                if (_session.CanQueue == false)
+                {
+                    throw new ArgumentException("Settings cannot be changed while maintenance or a scheduled settings change is in progress.");
+                }
+                int concurrentJobs = ReadInteger(arguments, "codex_concurrent_jobs", 0);
+                if (concurrentJobs < DesktopSettings.MinimumCodexConcurrentJobs)
+                {
+                    throw new ArgumentException("codex_concurrent_jobs is below the allowed range.");
+                }
+                if (concurrentJobs > DesktopSettings.MaximumCodexConcurrentJobs)
+                {
+                    throw new ArgumentException("codex_concurrent_jobs is above the allowed range.");
+                }
+                int previousConcurrentJobs = _work.ConcurrencyLimit;
+                _settings.ApplyCodexConcurrentJobs(concurrentJobs);
+                return new JsonObject { ["codex_concurrent_jobs"] = _work.ConcurrencyLimit, ["previous_codex_concurrent_jobs"] = previousConcurrentJobs };
+            }, token));
+        }
+
         private JsonObject CancelWorkSchema()
         {
             return new JsonObject
@@ -131,9 +173,9 @@ namespace Eidolon.App.Mcp
                 ["type"] = "object",
                 ["properties"] = new JsonObject
                 {
-                    ["active_request"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["description"] = "The exact active_request title from the most recent eidolon_get_status response. Require can_cancel_work=true for eidolon_cancel_work or can_cancel_training=true for eidolon_cancel_training. Do not construct it from editable UI inputs. The title is not a unique job ID." }
+                    ["work_id"] = new JsonObject { ["type"] = "string", ["minLength"] = 32, ["maxLength"] = 32, ["description"] = "The work_id returned when the request was accepted, or listed in the most recent eidolon_get_status response. eidolon_cancel_work accepts running and waiting requests. eidolon_cancel_training accepts only the running training and requires can_cancel_training=true. This is not the 3D modeling request_id or a JSON-RPC request ID." },
+                    ["active_request"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["description"] = "Kept for older clients; use work_id instead. The exact title of one running request. Rejected when several running requests share the title or when work_id is also given." }
                 },
-                ["required"] = new JsonArray("active_request"),
                 ["additionalProperties"] = false
             };
         }
@@ -142,14 +184,12 @@ namespace Eidolon.App.Mcp
         {
             return ExecuteAssetAsync(async () =>
             {
-                string activeRequest = arguments["active_request"].GetValue<string>();
+                string workId = string.Empty;
                 Task cancellation = await Dispatcher.UIThread.InvokeAsync<Task>(() =>
                 {
                     EnsureAvailable(token);
-                    if (string.Equals(_session.ActiveRequestTitle, activeRequest, StringComparison.Ordinal) == false)
-                    {
-                        throw new ArgumentException("active_request no longer matches the current work. Read eidolon_get_status again.");
-                    }
+                    workId = ReadWorkId(arguments);
+                    FindRunningRequest(workId);
                     if (_training.CanCancelTraining == false)
                     {
                         throw new ArgumentException("The current work is not cancellable LoRA training. It may be idle, already cancelling or registering the completed LoRA.");
@@ -157,8 +197,55 @@ namespace Eidolon.App.Mcp
                     return _training.CancelTrainingAsync();
                 });
                 await cancellation.ConfigureAwait(false);
-                return new McpToolResult(new JsonObject { ["accepted"] = true, ["cancellation_requested"] = true, ["active_request"] = activeRequest });
+                return new McpToolResult(DescribeCancellation(arguments, workId));
             });
+        }
+
+        private string ReadWorkId(JsonObject arguments)
+        {
+            if (arguments["active_request"] == null)
+            {
+                if (arguments["work_id"] == null)
+                {
+                    throw new ArgumentException("work_id is required. Read it from eidolon_get_status.");
+                }
+                return arguments["work_id"].GetValue<string>();
+            }
+            if (arguments["work_id"] != null)
+            {
+                throw new ArgumentException("Provide work_id or active_request, not both.");
+            }
+            string title = arguments["active_request"].GetValue<string>();
+            WorkRequest[] requests = _work.GetSnapshot().RunningRequests.Where(running => running.Title == title).ToArray();
+            if (requests.Length == 0)
+            {
+                throw new ArgumentException("active_request no longer matches any running work. Read eidolon_get_status again.");
+            }
+            if (requests.Length > 1)
+            {
+                throw new ArgumentException("active_request matches several running requests. Pass the work_id from eidolon_get_status.active_requests instead.");
+            }
+            return requests[0].Id;
+        }
+
+        private JsonObject DescribeCancellation(JsonObject arguments, string workId)
+        {
+            JsonObject description = new JsonObject { ["accepted"] = true, ["cancellation_requested"] = true, ["work_id"] = workId };
+            if (arguments["active_request"] != null)
+            {
+                description["active_request"] = arguments["active_request"].GetValue<string>();
+            }
+            return description;
+        }
+
+        private WorkRequest FindRunningRequest(string workId)
+        {
+            WorkRequest request = _work.GetSnapshot().RunningRequests.FirstOrDefault(running => running.Id == workId);
+            if (request == null)
+            {
+                throw new ArgumentException("work_id does not match any running work. It may still be waiting or may have finished. Read eidolon_get_status again.");
+            }
+            return request;
         }
 
         private bool CanCancelWork()
@@ -190,14 +277,18 @@ namespace Eidolon.App.Mcp
         {
             return ExecuteAssetAsync(async () =>
             {
-                string activeRequest = arguments["active_request"].GetValue<string>();
+                string workId = string.Empty;
+                bool wasWaiting = false;
                 Task cancellation = await Dispatcher.UIThread.InvokeAsync<Task>(() =>
                 {
                     EnsureAvailable(token);
-                    if (string.Equals(_session.ActiveRequestTitle, activeRequest, StringComparison.Ordinal) == false)
+                    workId = ReadWorkId(arguments);
+                    wasWaiting = _work.DiscardPending(workId);
+                    if (wasWaiting == true)
                     {
-                        throw new ArgumentException("active_request no longer matches the current work. Read eidolon_get_status again.");
+                        return Task.CompletedTask;
                     }
+                    WorkRequest request = FindRunningRequest(workId);
                     if (CanCancelWork() == false)
                     {
                         throw new ArgumentException("The current work cannot be cancelled. It may have finished or be registering a completed LoRA.");
@@ -206,10 +297,12 @@ namespace Eidolon.App.Mcp
                     {
                         return _training.CancelTrainingAsync();
                     }
-                    return _work.CancelCurrentAsync(activeRequest);
+                    return request.CancelAsync();
                 });
                 await cancellation.ConfigureAwait(false);
-                return new McpToolResult(new JsonObject { ["accepted"] = true, ["cancellation_requested"] = true, ["active_request"] = activeRequest });
+                JsonObject description = DescribeCancellation(arguments, workId);
+                description["was_waiting"] = wasWaiting;
+                return new McpToolResult(description);
             });
         }
 
@@ -218,7 +311,7 @@ namespace Eidolon.App.Mcp
             return OnUiAsync(() =>
             {
                 _work.ClearPending();
-                return new JsonObject { ["accepted"] = true, ["pending_count"] = _work.GetPendingTitles().Count };
+                return new JsonObject { ["accepted"] = true, ["pending_count"] = _work.GetPendingRequests().Count };
             }, token);
         }
 
@@ -411,10 +504,11 @@ namespace Eidolon.App.Mcp
                         Steps = steps
                     };
                     token.ThrowIfCancellationRequested();
-                    _training.EnqueueTraining(settings, input);
+                    WorkRequest request = _training.EnqueueTraining(settings, input);
                     JsonObject result = new JsonObject
                     {
                         ["accepted"] = true,
+                        ["work_id"] = request.Id,
                         ["name"] = input.Name,
                         ["trigger_word"] = input.TriggerWord,
                         ["model_id"] = input.Model.Id,
@@ -506,7 +600,12 @@ namespace Eidolon.App.Mcp
         {
             return await OnUiAsync(() =>
             {
-                IReadOnlyList<string> pendingRequests = _work.GetPendingTitles();
+                WorkSnapshot snapshot = _work.GetSnapshot();
+                string activeRequest = string.Empty;
+                if (snapshot.RunningRequests.Count > 0)
+                {
+                    activeRequest = snapshot.RunningRequests[0].Title;
+                }
                 return new JsonObject
                 {
                     ["initialized"] = _session.IsInitialized,
@@ -515,16 +614,57 @@ namespace Eidolon.App.Mcp
                     ["busy"] = _session.IsBusy,
                     ["idle"] = _session.IsIdle,
                     ["status"] = _session.Status,
-                    ["active_request"] = _session.ActiveRequestTitle,
+                    ["active_request"] = activeRequest,
+                    ["active_requests"] = new JsonArray(snapshot.RunningRequests.Select(DescribeRunningRequest).ToArray()),
+                    ["codex_concurrent_jobs"] = _work.ConcurrencyLimit,
                     ["can_cancel_training"] = _training.CanCancelTraining,
                     ["can_cancel_work"] = CanCancelWork(),
-                    ["pending_count"] = pendingRequests.Count,
-                    ["pending_requests"] = new JsonArray(pendingRequests.Select(title => (JsonNode)JsonValue.Create(title)).ToArray()),
+                    ["pending_count"] = snapshot.PendingRequests.Count,
+                    ["pending_requests"] = new JsonArray(snapshot.PendingRequests.Select(request => (JsonNode)JsonValue.Create(request.Title)).ToArray()),
+                    ["waiting_requests"] = new JsonArray(snapshot.PendingRequests.Select(DescribeRequest).ToArray()),
+                    ["recent_requests"] = new JsonArray(snapshot.RecentWorks.Select(DescribeFinishedWork).ToArray()),
                     ["progress_percent"] = _session.Percent,
                     ["indeterminate"] = _session.Indeterminate,
                     ["error"] = _session.Error
                 };
             }, token);
+        }
+
+        private JsonNode DescribeRequest(WorkRequest request)
+        {
+            return new JsonObject { ["work_id"] = request.Id, ["title"] = request.Title };
+        }
+
+        private JsonNode DescribeRunningRequest(WorkRequest request)
+        {
+            JsonNode description = DescribeRequest(request);
+            WorkProgress progress = _work.GetProgress(request.Id);
+            if (progress != null)
+            {
+                description["status"] = _strings.Format(progress.Code, progress.Arguments);
+                description["progress_percent"] = progress.Percent;
+                description["indeterminate"] = progress.IsIndeterminate;
+            }
+            return description;
+        }
+
+        private JsonNode DescribeFinishedWork(FinishedWork work)
+        {
+            JsonObject description = new JsonObject { ["work_id"] = work.RequestId, ["title"] = work.Title };
+            switch (work.State)
+            {
+                case StudioWorkState.Succeeded:
+                    description["state"] = "succeeded";
+                    break;
+                case StudioWorkState.Cancelled:
+                    description["state"] = "cancelled";
+                    break;
+                case StudioWorkState.Failed:
+                    description["state"] = "failed";
+                    description["error"] = _strings.GetExceptionMessage(work.Failure);
+                    break;
+            }
+            return description;
         }
 
         private async Task<McpToolResult> ListModelsAsync(JsonObject arguments, CancellationToken token)
@@ -712,10 +852,11 @@ namespace Eidolon.App.Mcp
                         titleKey = "EidolonText456";
                     }
                     token.ThrowIfCancellationRequested();
-                    _generation.EnqueueGeneration(options.Settings, prompt, options.Model, options.Loras, options.RemoveBackground, options.Seed, reference, titleKey);
+                    WorkRequest request = _generation.EnqueueGeneration(options.Settings, prompt, options.Model, options.Loras, options.RemoveBackground, options.Seed, reference, titleKey);
                     JsonObject result = new JsonObject
                     {
                         ["accepted"] = true,
+                        ["work_id"] = request.Id,
                         ["prompt"] = prompt,
                         ["positive_prompt"] = options.Settings.PositivePrompt,
                         ["negative_prompt"] = options.Settings.NegativePrompt,
@@ -1551,13 +1692,13 @@ namespace Eidolon.App.Mcp
                 {
                     maximumTriangleCount = arguments["maximum_triangle_count"].GetValue<int>();
                 }
-                Task<string> acceptance = await Dispatcher.UIThread.InvokeAsync<Task<string>>(() =>
+                Task<(string RequestId, WorkRequest Request)> acceptance = await Dispatcher.UIThread.InvokeAsync<Task<(string RequestId, WorkRequest Request)>>(() =>
                 {
                     EnsureAvailable(cancellationToken);
                     return _modeling.EnqueueAsync(instructions, references, sourceProjectPath, partsProjectPath, maximumTriangleCount, cancellationToken);
                 });
-                string requestId = await acceptance.ConfigureAwait(false);
-                return new McpToolResult(new JsonObject { ["accepted"] = true, ["request_id"] = requestId, ["result_tool"] = "eidolon_get_modeling_result", ["status_tool"] = "eidolon_get_status" });
+                (string requestId, WorkRequest request) = await acceptance.ConfigureAwait(false);
+                return new McpToolResult(new JsonObject { ["accepted"] = true, ["work_id"] = request.Id, ["request_id"] = requestId, ["result_tool"] = "eidolon_get_modeling_result", ["status_tool"] = "eidolon_get_status" });
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == true)
             {
@@ -1803,7 +1944,7 @@ namespace Eidolon.App.Mcp
                 }
             }
             GenerationReferenceInput reference = await ReadReferenceAsync(arguments, false, cancellationToken).ConfigureAwait(false);
-            Task<AssetCollection> queuedCollectionTask = await Dispatcher.UIThread.InvokeAsync<Task<AssetCollection>>(() =>
+            Task<(AssetCollection Collection, WorkRequest Request)> queuedCollectionTask = await Dispatcher.UIThread.InvokeAsync<Task<(AssetCollection Collection, WorkRequest Request)>>(() =>
             {
                 EnsureAvailable(cancellationToken);
                 DesktopSettings settings = _session.Settings.Copy();
@@ -1836,8 +1977,8 @@ namespace Eidolon.App.Mcp
                 }
                 return _creation.EnqueueAsync(settings, input, cancellationToken);
             });
-            AssetCollection collection = await queuedCollectionTask.ConfigureAwait(false);
-            JsonObject result = new JsonObject { ["accepted"] = true, ["collection_id"] = collection.Id,
+            (AssetCollection collection, WorkRequest request) = await queuedCollectionTask.ConfigureAwait(false);
+            JsonObject result = new JsonObject { ["accepted"] = true, ["work_id"] = request.Id, ["collection_id"] = collection.Id,
                 ["generation_backend"] = collection.Settings.GenerationBackend.ToString(), ["codex_model"] = collection.Settings.CodexModel, ["codex_reasoning_effort"] = collection.Settings.CodexReasoningEffort,
                 ["frame_count"] = collection.Frames.Count, ["state"] = "Preparing" };
             return new McpToolResult(result);
@@ -1898,17 +2039,16 @@ namespace Eidolon.App.Mcp
                     seed = ReadSeed(arguments);
                 }
             }
-            Task queuedTask = await Dispatcher.UIThread.InvokeAsync<Task>(() =>
+            WorkRequest request = await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 EnsureAvailable(cancellationToken);
                 if (regenerate == true)
                 {
-                    return _creation.EnqueueExistingAsync(collectionId, ReadInteger(arguments, "frame_number", 0), arguments["prompt"].GetValue<string>(), seed);
+                    return _creation.EnqueueExisting(collectionId, ReadInteger(arguments, "frame_number", 0), arguments["prompt"].GetValue<string>(), seed);
                 }
-                return _creation.EnqueueExistingAsync(collectionId);
+                return _creation.EnqueueExisting(collectionId);
             });
-            await queuedTask.ConfigureAwait(false);
-            return new McpToolResult(new JsonObject { ["accepted"] = true, ["collection_id"] = collectionId });
+            return new McpToolResult(new JsonObject { ["accepted"] = true, ["work_id"] = request.Id, ["collection_id"] = collectionId });
         }
         private Task<McpToolResult> ExportAssetCollectionAsync(JsonObject arguments, CancellationToken token)
         {

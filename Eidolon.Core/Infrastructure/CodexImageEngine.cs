@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Dignus.Log;
 using Eidolon.Core.Domain;
 using SkiaSharp;
 
@@ -397,16 +398,116 @@ namespace Eidolon.Core.Infrastructure
             jobs.Save(job);
             progress.Report(new WorkProgress(StudioMessageCode.CodexGenerating));
             CodexOutputReader response = new();
-            await _processes.RunAsync(executable, arguments, workingDirectory, logPath, token,
-                stopWithParent: true, standardInput: instructions,
-                standardOutputReceived: response.ReadLine).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            CodexImageResult result = ReadResult(resultPath, logPath);
-            string source = ResolveSourceImage(result.ImagePath, response.ThreadId, logPath);
-            await CopyOriginalAsync(source, output, logPath, token).ConfigureAwait(false);
-            await Task.Run(() => ReadDimensions(job, output, logPath, token), token).ConfigureAwait(false);
-            job.OriginalImageFiles.Add(output);
-            jobs.Save(job);
+            try
+            {
+                await _processes.RunAsync(executable, arguments, workingDirectory, logPath, token,
+                    stopWithParent: true, standardInput: instructions,
+                    standardOutputReceived: response.ReadLine).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                CodexImageResult result = ReadResult(resultPath, logPath);
+                string source = ResolveSourceImage(result.ImagePath, response.ThreadId, logPath);
+                await CopyOriginalAsync(source, output, logPath, token).ConfigureAwait(false);
+                await Task.Run(() => ReadDimensions(job, output, logPath, token), token).ConfigureAwait(false);
+                job.OriginalImageFiles.Add(output);
+                jobs.Save(job);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested == true)
+            {
+                DeleteSessionImages(response.ThreadId);
+                throw;
+            }
+            catch
+            {
+                RecoverSessionImages(response.ThreadId, Path.Combine(Path.GetDirectoryName(output), "Recovered"));
+                throw;
+            }
+            DeleteSessionImages(response.ThreadId);
+        }
+
+        private void DeleteSessionImages(string threadId)
+        {
+            try
+            {
+                string session = FindSessionImages(threadId);
+                if (string.IsNullOrEmpty(session) == true)
+                {
+                    return;
+                }
+                Directory.Delete(session, true);
+            }
+            catch (IOException error)
+            {
+                LogHelper.Error(error);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                LogHelper.Error(error);
+            }
+        }
+
+        private void RecoverSessionImages(string threadId, string recoveryDirectory)
+        {
+            try
+            {
+                string session = FindSessionImages(threadId);
+                if (string.IsNullOrEmpty(session) == true)
+                {
+                    return;
+                }
+                foreach (string file in Directory.GetFiles(session))
+                {
+                    Directory.CreateDirectory(recoveryDirectory);
+                    File.Move(file, Path.Combine(recoveryDirectory, Path.GetFileName(file)));
+                }
+                // 옮기지 못한 항목이 남아 있으면 삭제가 실패해 세션 폴더를 보존한다.
+                Directory.Delete(session, false);
+            }
+            catch (IOException error)
+            {
+                LogHelper.Error(error);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                LogHelper.Error(error);
+            }
+        }
+
+        private string FindSessionImages(string threadId)
+        {
+            if (Guid.TryParse(threadId, out Guid thread) == false)
+            {
+                return string.Empty;
+            }
+            string codexHome = GetCodexHome();
+            if (Path.IsPathFullyQualified(codexHome) == false)
+            {
+                return string.Empty;
+            }
+            codexHome = Path.GetFullPath(codexHome);
+            string images = Path.Combine(codexHome, "generated_images");
+            string session = Path.Combine(images, thread.ToString("D"));
+            foreach (string directory in new string[] { codexHome, images, session })
+            {
+                if (Directory.Exists(directory) == false)
+                {
+                    return string.Empty;
+                }
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return string.Empty;
+                }
+            }
+            return session;
+        }
+
+        private string GetCodexHome()
+        {
+            string codexHome = Environment.GetEnvironmentVariable("CODEX_HOME");
+            if (string.IsNullOrWhiteSpace(codexHome) == true)
+            {
+                codexHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
+            }
+            return codexHome;
         }
 
         private string CreateInstructions(JobRecord job)
@@ -481,11 +582,7 @@ namespace Eidolon.Core.Infrastructure
             {
                 throw new StudioException(StudioMessageCode.InvalidCodexOutput, logPath);
             }
-            string codexHome = Environment.GetEnvironmentVariable("CODEX_HOME");
-            if (string.IsNullOrWhiteSpace(codexHome) == true)
-            {
-                codexHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
-            }
+            string codexHome = GetCodexHome();
             if (Path.IsPathFullyQualified(codexHome) == false)
             {
                 throw new StudioException(StudioMessageCode.InvalidCodexOutput, logPath);

@@ -22,11 +22,9 @@ namespace Eidolon.App.ViewModels
         private string _prompt = string.Empty;
         private bool _removeBackground = true;
         private bool _pixelArt;
-        private bool _running;
+        private readonly List<RunningAssetCollection> _runningCollections = new List<RunningAssetCollection>();
         private bool _preparing;
         private int _collectionsRefreshRequest;
-        private string _activeId = string.Empty;
-        private int _shownFrame;
 
         public AssetCreationViewModel(StudioSession session, StudioNavigationViewModel navigation, StudioWorkPresenter work, StringHelper strings, DesktopDialogs dialogs, AssetCreationService service, JobStore jobs, ISeedProvider seeds, AssetImageLoader images) : base(session, navigation, work, strings, dialogs)
         {
@@ -36,7 +34,6 @@ namespace Eidolon.App.ViewModels
             _images = images;
             Preview = new AssetPreviewViewModel(session, navigation, work, strings, dialogs, jobs, service, images);
             Preview.PropertyChanged += OnPreviewChanged;
-            _work.ProgressChanged += OnProgressChanged;
             CreateCommand = Command(CreateAsync, CanCreate);
             PickReferenceCommand = Command(PickReferenceAsync, () => Session.CanEditGenerationInputs == true);
             OpenResumeCollectionCommand = new AsyncCommand(OpenResumeCollectionAsync, CanOpenCollection, OnCommandError);
@@ -81,9 +78,14 @@ namespace Eidolon.App.ViewModels
                 }
                 return Preview.SelectedFrame != null;
             });
-            CancelCommand = Command(_work.CancelCurrentAsync, () =>
+            CancelCommand = Command(CancelAsync, () =>
             {
-                if (_running == false)
+                RunningAssetCollection running = FindDisplayedRunningCollection();
+                if (running == null)
+                {
+                    return false;
+                }
+                if (running.Work.IsCancelling == true)
                 {
                     return false;
                 }
@@ -102,11 +104,12 @@ namespace Eidolon.App.ViewModels
         public AsyncCommand RegenerateCommand { get; private set; }
         public AsyncCommand ReplaceCommand { get; private set; }
         public AsyncCommand CancelCommand { get; private set; }
-        public bool IsRunning
+        public ObservableCollection<RunningWorkViewModel> OtherRunningCollections { get; private set; } = new ObservableCollection<RunningWorkViewModel>();
+        public bool IsDisplayedCollectionRunning
         {
             get
             {
-                return _running;
+                return FindDisplayedRunningCollection() != null;
             }
         }
         public bool HasReference
@@ -386,7 +389,7 @@ namespace Eidolon.App.ViewModels
             await EnqueueAsync(settings, input, Session.Lifetime);
         }
 
-        internal async Task<AssetCollection> EnqueueAsync(StudioSettings settings, AssetCreationInput input, CancellationToken token)
+        internal async Task<(AssetCollection Collection, WorkRequest Request)> EnqueueAsync(StudioSettings settings, AssetCreationInput input, CancellationToken token)
         {
             if (Session.CanQueue == false)
             {
@@ -417,10 +420,10 @@ namespace Eidolon.App.ViewModels
                     throw new StudioException(StudioMessageCode.GenerationRecordBusy);
                 }
                 string collectionId = collection.Id;
-                _work.Enqueue(_strings.GetString("EidolonText603") + " · " + collection.Prompt, workToken => RunAsync(collectionId, null, workToken), () => _service.Discard(collectionId));
+                WorkRequest request = EnqueueCollection(collection, (progress, workToken) => _service.GenerateAsync(collectionId, progress, workToken));
                 accepted = true;
                 await UpdatePreviewAsync(collectionId);
-                return collection;
+                return (collection, request);
             }
             catch
             {
@@ -440,7 +443,7 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        internal Task EnqueueExistingAsync(string id, int number = 0, string prompt = null, long seed = 0)
+        internal WorkRequest EnqueueExisting(string id, int number = 0, string prompt = null, long seed = 0)
         {
             if (Session.IsIdle == false)
             {
@@ -480,41 +483,45 @@ namespace Eidolon.App.ViewModels
             }
             collection.State = JobState.Preparing;
             _jobs.SaveAssetCollection(collection);
-            Func<CancellationToken, Task> action = null;
             if (number > 0)
             {
-                action = token => _service.RegenerateAsync(id, number, prompt, seed, _work.Progress, token);
+                return EnqueueCollection(collection, (progress, token) => _service.RegenerateAsync(id, number, prompt, seed, progress, token));
             }
-            _work.Enqueue(_strings.GetString("EidolonText603") + " · " + collection.Prompt, token => RunAsync(id, action, token), () => _service.Discard(id));
-            return Task.CompletedTask;
+            return EnqueueCollection(collection, (progress, token) => _service.GenerateAsync(id, progress, token));
         }
 
-        private async Task RunAsync(string id, Func<CancellationToken, Task> action, CancellationToken token)
+        private WorkRequest EnqueueCollection(AssetCollection collection, Func<IProgress<WorkProgress>, CancellationToken, Task> action)
         {
-            _running = true;
-            _activeId = id;
-            _shownFrame = 0;
-            Raise(nameof(IsRunning));
+            string id = collection.Id;
+            bool isConcurrent = collection.Settings.GenerationBackend == GenerationBackend.Codex;
+            WorkRequest request = null;
+            request = _work.Enqueue(_strings.GetString("EidolonText603") + " · " + collection.Prompt, isConcurrent, (progress, token) => RunAsync(new RunningAssetCollection(id, new RunningWorkViewModel(request, OnCommandError)), action, progress, token), () => _service.Discard(id));
+            return request;
+        }
+
+        private async Task RunAsync(RunningAssetCollection running, Func<IProgress<WorkProgress>, CancellationToken, Task> action, IProgress<WorkProgress> progress, CancellationToken token)
+        {
+            string id = running.Id;
+            _runningCollections.Add(running);
+            RefreshRunningCollections();
             RefreshCommands();
+            IProgress<WorkProgress> frameProgress = new Progress<WorkProgress>(value =>
+            {
+                progress.Report(value);
+                ShowGeneratedFrame(running, value);
+            });
             try
             {
                 if (Preview.RequestedCollectionId == id)
                 {
                     await UpdatePreviewAsync(id);
                 }
-                if (action != null)
-                {
-                    await action(token);
-                }
-                else
-                {
-                    await _service.GenerateAsync(id, _work.Progress, token);
-                }
+                await action(frameProgress, token);
             }
             finally
             {
-                _running = false;
-                Raise(nameof(IsRunning));
+                _runningCollections.Remove(running);
+                RefreshRunningCollections();
                 RefreshCommands();
                 if (Session.IsClosing == false)
                 {
@@ -526,9 +533,46 @@ namespace Eidolon.App.ViewModels
             }
         }
 
+        // 다른 묶음을 불러오는 동안에는 화면에 이전 묶음이 남아 있으므로 표시 중인 묶음으로 보지 않는다.
+        private RunningAssetCollection FindDisplayedRunningCollection()
+        {
+            if (Preview.IsCurrent == false)
+            {
+                return null;
+            }
+            return _runningCollections.FirstOrDefault(running => running.Id == Preview.Collection.Id);
+        }
+
+        private void RefreshRunningCollections()
+        {
+            Raise(nameof(IsDisplayedCollectionRunning));
+            RunningAssetCollection displayed = FindDisplayedRunningCollection();
+            List<RunningWorkViewModel> others = _runningCollections.Where(running => running != displayed).Select(running => running.Work).ToList();
+            if (OtherRunningCollections.SequenceEqual(others) == true)
+            {
+                return;
+            }
+            OtherRunningCollections.Clear();
+            foreach (RunningWorkViewModel work in others)
+            {
+                OtherRunningCollections.Add(work);
+            }
+        }
+
+        private Task CancelAsync()
+        {
+            RunningAssetCollection running = FindDisplayedRunningCollection();
+            if (running == null)
+            {
+                return Task.CompletedTask;
+            }
+            return running.Work.CancelAsync();
+        }
+
         private Task ResumeAsync()
         {
-            return EnqueueExistingAsync(Preview.Collection.Id);
+            EnqueueExisting(Preview.Collection.Id);
+            return Task.CompletedTask;
         }
 
         private bool CanDeleteCollection()
@@ -614,7 +658,8 @@ namespace Eidolon.App.ViewModels
             {
                 seed = _seeds.Next();
             }
-            return EnqueueExistingAsync(Preview.Collection.Id, Preview.SelectedFrame.Frame.Number, Preview.SelectedFrame.Prompt, seed);
+            EnqueueExisting(Preview.Collection.Id, Preview.SelectedFrame.Frame.Number, Preview.SelectedFrame.Prompt, seed);
+            return Task.CompletedTask;
         }
         private async Task ReplaceAsync()
         {
@@ -726,22 +771,33 @@ namespace Eidolon.App.ViewModels
             collections.RemoveAll(collection => hiddenCollectionIds.Contains(collection.Id) == false);
             return collections;
         }
-        private async void OnProgressChanged(WorkProgress progress)
+        private async void ShowGeneratedFrame(RunningAssetCollection running, WorkProgress progress)
         {
-            if (_running == false || Preview.RequestedCollectionId != _activeId
-                || progress.Code != StudioMessageCode.AssetFrameGenerating || progress.Arguments.Length == 0)
+            if (_runningCollections.Contains(running) == false)
+            {
+                return;
+            }
+            if (Preview.RequestedCollectionId != running.Id)
+            {
+                return;
+            }
+            if (progress.Code != StudioMessageCode.AssetFrameGenerating)
+            {
+                return;
+            }
+            if (progress.Arguments.Length == 0)
             {
                 return;
             }
             int frame = Convert.ToInt32(progress.Arguments[0]);
-            if (frame == _shownFrame)
+            if (frame == running.ShownFrame)
             {
                 return;
             }
-            _shownFrame = frame;
+            running.ShownFrame = frame;
             try
             {
-                await Preview.ShowAsync(_activeId);
+                await Preview.ShowAsync(running.Id);
             }
             catch (Exception error)
             {
@@ -757,6 +813,10 @@ namespace Eidolon.App.ViewModels
             {
                 Raise(nameof(CollectionStateCaption));
             }
+            if (args.PropertyName == nameof(Preview.IsCurrent))
+            {
+                RefreshRunningCollections();
+            }
             RefreshCommands();
         }
         public override void Localize()
@@ -770,7 +830,6 @@ namespace Eidolon.App.ViewModels
         }
         public override void Dispose()
         {
-            _work.ProgressChanged -= OnProgressChanged;
             Preview.PropertyChanged -= OnPreviewChanged;
             _reference.Dispose();
             Preview.Dispose();

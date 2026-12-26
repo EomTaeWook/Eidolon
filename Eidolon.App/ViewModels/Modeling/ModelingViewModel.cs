@@ -5,6 +5,7 @@ using Eidolon.App.Models.Modeling;
 using Eidolon.App.Localization;
 using Eidolon.App.Presenters;
 using Eidolon.App.Services;
+using Eidolon.Core.Application;
 using Eidolon.Core.Domain;
 using Eidolon.Core.Infrastructure;
 using Eidolon.Modeling;
@@ -45,7 +46,7 @@ namespace Eidolon.App.ViewModels
         private AssetCollection _selectedCollection;
         private int _selectedInputTab;
         private ModelingInput _activeInput;
-        private string _activeRequestTitle = string.Empty;
+        private WorkRequest _activeRequest;
         private ModelingResult _result;
         private bool _isModeling;
         private bool _closed;
@@ -707,7 +708,7 @@ namespace Eidolon.App.ViewModels
                 return Task.CompletedTask;
             }, () => Session.CanEditGenerationInputs);
             ModelCommand = Command(QueueModelingAsync, () => CanModel);
-            CancelModelingCommand = Command(() => _work.CancelCurrentAsync(_activeRequestTitle), () => IsModeling);
+            CancelModelingCommand = Command(() => _activeRequest.CancelAsync(), () => IsModeling);
             ContinueResultCommand = Command(() =>
             {
                 SourceProjectPath = ProjectPath;
@@ -1546,7 +1547,7 @@ namespace Eidolon.App.ViewModels
             return Task.CompletedTask;
         }
 
-        internal async Task<string> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, string partsProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
+        internal async Task<(string RequestId, WorkRequest Request)> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, string partsProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
         {
             EnsureModelingCanQueue(cancellationToken);
             DesktopSettings settings = Session.Settings.Copy();
@@ -1680,7 +1681,7 @@ namespace Eidolon.App.ViewModels
             return fullPath;
         }
 
-        private string EnqueueModelingInput(ModelingInput input, bool includeRequestId)
+        private (string RequestId, WorkRequest Request) EnqueueModelingInput(ModelingInput input, bool includeRequestId)
         {
             EnsureModelingCanQueue(Session.Lifetime);
             string requestId = Path.GetFileName(input.OutputDirectory);
@@ -1693,14 +1694,16 @@ namespace Eidolon.App.ViewModels
             {
                 requestTitle = "3D [" + requestId + "]";
             }
-            _work.Enqueue(requestTitle, cancellationToken => ModelAsync(input, requestTitle, cancellationToken));
-            return requestId;
+            WorkRequest request = null;
+            request = _work.Enqueue(requestTitle, false, (progress, cancellationToken) => ModelAsync(input, request, progress, cancellationToken));
+            return (requestId, request);
         }
 
         internal string GetRequestState(string requestId)
         {
             string requestTitle = "3D [" + requestId + "]";
-            if (_work.CurrentTitle == requestTitle)
+            WorkSnapshot snapshot = _work.GetSnapshot();
+            if (snapshot.RunningRequests.Any(request => request.Title == requestTitle) == true)
             {
                 return "running";
             }
@@ -1711,9 +1714,21 @@ namespace Eidolon.App.ViewModels
                     return "running";
                 }
             }
-            if (_work.GetPendingTitles().Contains(requestTitle) == true)
+            if (snapshot.PendingRequests.Any(request => request.Title == requestTitle) == true)
             {
                 return "queued";
+            }
+            FinishedWork finishedWork = snapshot.RecentWorks.FirstOrDefault(work => work.Title == requestTitle);
+            if (finishedWork != null)
+            {
+                if (finishedWork.State == StudioWorkState.Cancelled)
+                {
+                    return "cancelled";
+                }
+                if (finishedWork.State == StudioWorkState.Failed)
+                {
+                    return "failed";
+                }
             }
             if (Path.GetFileName(OutputDirectory) == requestId)
             {
@@ -1729,18 +1744,18 @@ namespace Eidolon.App.ViewModels
             return "unknown";
         }
 
-        private async Task ModelAsync(ModelingInput input, string requestTitle, CancellationToken cancellationToken)
+        private async Task ModelAsync(ModelingInput input, WorkRequest request, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
             _activeInput = input;
-            _activeRequestTitle = requestTitle;
+            _activeRequest = request;
             IsModeling = true;
             _result = null;
             _resultSourceProjectPath = string.Empty;
             _resultPartsProjectPath = string.Empty;
             OutputDirectory = input.OutputDirectory;
-            SetStage("EidolonText757");
+            ReportStage(progress, StudioMessageCode.ModelingPreparing);
             RefreshResult();
-            IProgress<ModelingStage> progress = new Progress<ModelingStage>(stage =>
+            IProgress<ModelingStage> stageProgress = new Progress<ModelingStage>(stage =>
             {
                 if (Session.IsClosing == true)
                 {
@@ -1753,22 +1768,22 @@ namespace Eidolon.App.ViewModels
                 switch (stage)
                 {
                     case ModelingStage.Opening:
-                        SetStage("EidolonText757");
+                        ReportStage(progress, StudioMessageCode.ModelingPreparing);
                         break;
                     case ModelingStage.Planning:
-                        SetStage("EidolonText758");
+                        ReportStage(progress, StudioMessageCode.ModelingPlanning);
                         break;
                     case ModelingStage.Rendering:
-                        SetStage("EidolonText759");
+                        ReportStage(progress, StudioMessageCode.ModelingRendering);
                         break;
                     case ModelingStage.Reviewing:
-                        SetStage("EidolonText760");
+                        ReportStage(progress, StudioMessageCode.ModelingReviewing);
                         break;
                 }
             });
             try
             {
-                ModelingResult result = await _modelingService.ModelAsync(input, progress, cancellationToken);
+                ModelingResult result = await _modelingService.ModelAsync(input, stageProgress, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Session.IsClosing == true)
                 {
@@ -1812,9 +1827,16 @@ namespace Eidolon.App.ViewModels
             finally
             {
                 _activeInput = null;
-                _activeRequestTitle = string.Empty;
+                _activeRequest = null;
                 IsModeling = false;
             }
+        }
+
+        private void ReportStage(IProgress<WorkProgress> progress, StudioMessageCode code)
+        {
+            _statusKey = StudioMessageTemplates.GetName(code);
+            Raise(nameof(StageCaption));
+            progress.Report(new WorkProgress(code));
         }
 
         private void SetStage(string statusKey)

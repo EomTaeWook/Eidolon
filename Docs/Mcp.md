@@ -78,13 +78,14 @@ sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 �
 
 | 도구 | 기능 |
 |---|---|
-| `eidolon_get_status` | 현재 작업·취소 가능 여부, 대기 작업 제목·건수, 엔진 상태, 진행률과 오류 조회 |
+| `eidolon_get_status` | 실행 중·대기·최근 완료 요청 목록과 요청별 진행률·결과, 취소 가능 여부, 동시 작업 수, 엔진 상태와 오류 조회 |
+| `eidolon_set_concurrent_jobs` | 함께 실행할 Codex 이미지 요청 수를 바꾸고 저장 |
 | `eidolon_list_models` | 사용할 체크포인트·LoRA의 ID, 이름, 계열과 트리거 조회 |
 | `eidolon_delete_model` | 명시적 승인 후 관리 로컬 체크포인트·LoRA의 실제 파일 삭제 요청 등록 |
 | `eidolon_get_instructions` | 저장된 공통 생성 지침과 제외할 요소 조회 |
 | `eidolon_train_lora` | 흰색·검정색 배경별 이미지·폴더 경로로 신규·기존 LoRA 추가 학습 요청 등록 |
 | `eidolon_cancel_training` | 현재 실행 중인 LoRA 학습의 취소 신호를 즉시 요청 |
-| `eidolon_cancel_work` | 생성·편집·학습·다면도·모델 관리 등 공용 큐의 현재 작업 취소 신호 요청 |
+| `eidolon_cancel_work` | 생성·편집·학습·다면도·모델 관리 등 공용 큐에서 실행 중이거나 기다리는 요청 하나 취소 |
 | `eidolon_clear_pending` | 현재 작업은 유지하고 공용 큐에서 기다리는 요청 전체 비우기 |
 | `eidolon_generate_image` | 설명과 선택적 참고 이미지로 생성 요청 추가 |
 | `eidolon_edit_image` | 참고 이미지와 설명으로 그림체 편집 요청 추가 |
@@ -96,7 +97,9 @@ sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 �
 | `eidolon_regenerate_asset_frame` | 선택 항목의 설명·시드로 그 항목만 다시 요청 |
 | `eidolon_export_asset_collection` | 개별 PNG·시트·좌표 메타데이터·원본 사본 내보내기 |
 
-이미지·학습 요청은 UI와 같은 FIFO 큐에 추가한다. 반환되는 `accepted`·`seed`는 수락 사실과 고정한 생성 시드이며 완료 결과가 아니다. 상태를 조회하고 결과 목록에서 이미지 경로·프롬프트·시드를 확인한다. HTTP 서버를 끄거나 클라이언트 연결을 닫아도 이미 추가한 생성·학습 요청을 지우지 않는다. 대기 요청은 UI의 기존 대기열에서 관리한다. 생성 결과 목록은 파일 경로로 조회한다. 특징 판단 sampling 요청에서는 호출자의 모델이 원본을 볼 수 있도록 검증·정규화한 참고 PNG를 표준 이미지 content로 전달한다. 설치 도구는 현재 제공하지 않는다.
+이미지·학습 요청은 UI와 같은 FIFO 큐에 추가한다. Codex 이미지·다면도 요청은 저장된 동시 작업 수까지 함께 실행하고 나머지는 단독으로 실행한다. `eidolon_get_status`의 `active_requests`는 실행 중인 요청의 `work_id`와 `title`을 시작 순서로 담고 `active_request`는 그중 첫 번째의 제목이며 `codex_concurrent_jobs`는 적용된 동시 작업 수다. `work_id`는 요청마다 고유하고 이미지·다면도·학습·3D 모델링 도구의 접수 응답에도 같은 값이 들어 있다. 진행 상태를 알린 실행 요청에는 그 요청의 `status`·`progress_percent`·`indeterminate`를 함께 담는다. 두 건 이상 실행 중이면 응답 최상위의 `status`는 실행 건수만 알리고 최상위 진행률은 계산하지 않는다. 반환되는 `accepted`·`seed`는 수락 사실과 고정한 생성 시드이며 완료 결과가 아니다. 상태를 조회하고 결과 목록에서 이미지 경로·프롬프트·시드를 확인한다. HTTP 서버를 끄거나 클라이언트 연결을 닫아도 이미 추가한 생성·학습 요청을 지우지 않는다. `waiting_requests`는 대기 요청의 `work_id`와 `title`을 시작할 순서로 담는다. `pending_requests`는 같은 요청의 제목만 담으며 기존 클라이언트를 위해 유지한다. `recent_requests`는 앱을 켠 뒤 끝난 요청을 최근 순으로 20건까지 담으며 `state`는 `succeeded`·`cancelled`·`failed` 중 하나이고 실패에는 `error`를 더한다. 시작 전에 버린 요청도 `cancelled`로 남는다. 이 목록은 메모리에만 두고 앱을 종료하면 사라진다. 대기열을 한꺼번에 비우면 이전 기록이 20건 밖으로 밀려날 수 있다. `work_id` 하나는 실행·대기·최근 완료 목록 중 한 곳에만 나온다. 생성 결과 목록은 파일 경로로 조회한다. 특징 판단 sampling 요청에서는 호출자의 모델이 원본을 볼 수 있도록 검증·정규화한 참고 PNG를 표준 이미지 content로 전달한다. 설치 도구는 현재 제공하지 않는다.
+
+`eidolon_set_concurrent_jobs`는 `codex_concurrent_jobs`에 1~8의 정수를 받아 바로 적용하고 저장한다. 사용자가 동시 작업 수 변경을 요청했을 때만 호출한다. 늘리면 시작 조건을 만족하는 대기 요청이 이어서 시작하고, 줄여도 실행 중인 요청은 멈추지 않는다. 유지 관리 중이거나 설정 변경이 예약되어 있으면 거절한다. 응답은 적용된 `codex_concurrent_jobs`와 이전 값 `previous_codex_concurrent_jobs`다. 생성 환경 화면의 다른 미저장 입력은 저장하지 않는다.
 
 `model_id`를 생략하면 UI에서 선택한 모델을 사용한다. `lora_ids`를 생략하면 선택 모델과 같은 계열의 현재 선택 LoRA를 사용하며 빈 배열을 주면 해당 요청에서 LoRA를 제외한다. 다른 모델·LoRA를 지정해도 UI의 선택은 변경하지 않는다.
 
@@ -199,31 +202,34 @@ MCP 취소는 HTTP 호출, 접수 후 실행 중인 업무, 아직 대기 중인
 | 접수 후 실행 중인 생성·참고 생성·편집·프롬프트 변환 | `eidolon_cancel_work` |
 | 접수 후 실행 중인 신규·이어 학습 | `eidolon_cancel_work` 또는 `eidolon_cancel_training` |
 | 다면도 생성·이어 만들기·선택 재생성 | `eidolon_cancel_work` |
-| 접수된 모델 삭제 등 큐의 유지 관리 작업 | 실행 전에는 `eidolon_clear_pending`, 실행 중에는 `eidolon_cancel_work`. 이미 완료한 삭제는 복원하지 않음 |
+| 접수된 모델 삭제 등 큐의 유지 관리 작업 | `eidolon_cancel_work`. 이미 완료한 삭제는 복원하지 않음 |
+| 공용 큐에서 기다리는 요청 하나 | `eidolon_cancel_work` |
 | 공용 큐에서 기다리는 요청 전체 | `eidolon_clear_pending` |
 
-### 실행 중인 업무 취소
+### 요청 하나 취소
 
-1. `eidolon_get_status`에서 `can_cancel_work=true`와 `active_request`를 확인한다.
-2. `active_request` 문자열 전체를 그대로 `eidolon_cancel_work`에 전달한다. 편집 가능한 화면 입력이나 파일명으로 대신 구성하지 않는다.
-3. 응답의 `accepted=true`·`cancellation_requested=true`는 취소 신호 접수다. 프로세스 종료·파일 처리·엔진 복구 완료를 뜻하지 않으므로 상태·오류를 계속 조회한다.
+1. `eidolon_get_status`의 `active_requests`나 `waiting_requests`에서 요청을 확인한다. 실행 중인 요청은 `can_cancel_work=true`여야 한다.
+2. 취소할 요청의 `work_id`를 `eidolon_cancel_work`에 전달한다. 접수 응답에서 받은 `work_id`를 사용해도 된다. 3D 모델링의 `request_id`나 JSON-RPC 요청 ID와는 다른 값이다.
+3. 응답의 `was_waiting=true`는 시작하기 전에 대기열에서 버렸다는 뜻이다. `was_waiting=false`이면 `accepted=true`·`cancellation_requested=true`는 실행 중인 요청의 취소 신호 접수다. 프로세스 종료·파일 처리·엔진 복구 완료를 뜻하지 않으므로 상태·오류를 계속 조회한다.
 
 ```json
 {
   "name": "eidolon_cancel_work",
   "arguments": {
-    "active_request": "<가장 최근 eidolon_get_status 응답의 active_request 전체>"
+    "work_id": "<취소할 요청의 work_id>"
   }
 }
 ```
 
-취소 도구는 FIFO 뒤에 추가하지 않고 UI 스레드에서 바로 기존 큐 취소를 호출한다. 큐 소유자도 같은 제목의 작업인지 다시 확인하며, 작업이 바뀌거나 유휴 상태이면 거절한다. `active_request`는 제목이며 고유 작업 ID가 아니므로 같은 제목의 연속 작업을 구분하는 식별자로 사용하지 않는다. UI와 다른 MCP 클라이언트도 같은 업무 큐를 사용한다.
+취소 도구는 FIFO 뒤에 추가하지 않고 UI 스레드에서 바로 기존 큐 취소를 호출한다. 기다리는 요청은 기존 폐기 콜백으로 버리고 다른 대기 요청의 순서는 유지한다. 이미 끝났거나 없는 `work_id`는 거절한다. 제목이 같은 요청이 여러 건이어도 지정한 한 건만 취소한다. UI와 다른 MCP 클라이언트도 같은 업무 큐를 사용한다.
 
-학습은 기존 `TrainingViewModel.CancelTrainingAsync`를 거쳐 취소 중 표시·프로세스 정리·엔진 복구를 유지하고 완성 LoRA 등록 중에는 취소를 거절한다. `eidolon_cancel_training`은 같은 `active_request` 인자로 학습만 취소하는 도구로 유지하며 `can_cancel_training=true`일 때 사용한다. 일반 생성·편집·다면도는 기존 토큰과 개별 엔진 작업 취소를 사용하며 외부 서버의 전체 작업을 중단하지 않는다. 완료 이미지·기존 LoRA·원본 학습 자료는 취소를 이유로 삭제하지 않는다.
+이전 버전의 클라이언트가 보내는 `active_request`도 `eidolon_cancel_work`와 `eidolon_cancel_training`에서 받는다. 실행 중인 요청의 제목이 정확히 일치하고 그런 요청이 하나일 때만 취소하며 응답에 `active_request`를 함께 돌려준다. 일치하는 요청이 없거나 여러 건이면 거절한다. `work_id`와 함께 보내도 거절한다. 새 클라이언트는 `work_id`를 사용한다.
+
+학습은 기존 `TrainingViewModel.CancelTrainingAsync`를 거쳐 취소 중 표시·프로세스 정리·엔진 복구를 유지하고 완성 LoRA 등록 중에는 취소를 거절한다. `eidolon_cancel_training`은 같은 `work_id` 인자로 학습만 취소하는 도구로 유지하며 `can_cancel_training=true`일 때 사용한다. 일반 생성·편집·다면도는 기존 토큰과 개별 엔진 작업 취소를 사용하며 외부 서버의 전체 작업을 중단하지 않는다. 완료 이미지·기존 LoRA·원본 학습 자료는 취소를 이유로 삭제하지 않는다.
 
 ### 대기 업무 비우기
 
-`eidolon_get_status.pending_requests`에서 제목 목록을 확인한 뒤 다음 도구를 호출한다.
+`eidolon_get_status.waiting_requests`에서 대기 요청을 확인한 뒤 다음 도구를 호출한다.
 
 ```json
 {
@@ -232,9 +238,9 @@ MCP 취소는 HTTP 호출, 접수 후 실행 중인 업무, 아직 대기 중인
 }
 ```
 
-현재 대기 중인 요청 전체를 기존 `ClearPending` 경로로 비우며 UI·다른 MCP 클라이언트의 대기 요청도 포함한다. 실행 중인 작업·완료 파일·연결 설정의 별도 적용 예약은 유지한다. 준비된 다면도 묶음은 기존 폐기 콜백으로 취소 상태를 남기고, 시작 전 유지 관리 요청을 비웠을 때도 입력 제한을 해제한다. 응답은 `accepted`와 남은 `pending_count`다.
+현재 대기 중인 요청 전체를 기존 `ClearPending` 경로로 비우며 UI·다른 MCP 클라이언트의 대기 요청도 포함한다. 실행 중인 작업·완료 파일·연결 설정의 별도 적용 예약은 유지한다. 준비된 다면도 묶음은 기존 폐기 콜백으로 취소 상태를 남기고, 시작 전 유지 관리 요청을 비웠을 때도 입력 제한을 해제한다. 비운 요청은 `recent_requests`에 `cancelled`로 남는다. 응답은 `accepted`와 남은 `pending_count`다.
 
-현재 작업과 대기 작업을 모두 멈추려면 대기를 먼저 비우고, 상태를 다시 읽은 뒤 현재 작업을 취소한다. 현재 작업만 취소하면 정리 뒤 다음 대기 작업이 실행될 수 있다.
+현재 작업과 대기 작업을 모두 멈추려면 대기를 먼저 비우고, 상태를 다시 읽은 뒤 `active_requests`의 작업을 각각 취소한다. 현재 작업만 취소하면 정리 뒤 다음 대기 작업이 실행될 수 있다.
 
 ### 진행 중인 HTTP 호출 취소
 
@@ -252,7 +258,7 @@ MCP 취소는 HTTP 호출, 접수 후 실행 중인 업무, 아직 대기 중인
 
 2025 호환 경로와 `2026-07-28` 경로 모두 요청 ID를 취소에 연결한다. 알림은 요청 액터 뒤에서 기다리지 않고 처리하며, 완료된 호출·`initialize`·이미 업무 큐에 접수된 작업에는 영향을 주지 않는다. 동시 클라이언트는 진행 중인 요청 ID를 서로 겹치지 않게 사용한다. 호출 취소 토큰은 실제 처리 메서드로 전달하지만 이미 완료한 파일이나 내보내기 중 작성한 일부 파일의 롤백을 보장하지 않는다.
 
-이 취소 기능 변경은 빌드·테스트·앱 재실행·실제 작업 취소 호출로 검증하지 않았다. 실행 중인 이전 버전에는 소스 변경만으로 새 도구가 추가되지 않는다.
+이미지 생성·다면도·LoRA 학습·3D 모델링의 실행 중 취소, 대기 요청의 개별·전체 취소, `active_request` 호환 취소, 동시 작업 수 변경, 요청별 진행 상태와 최근 완료 목록은 2025 호환 경로로 앱을 실행해 확인했다. `2026-07-28` 경로에서는 상태 조회, 대기·실행 중 취소, 동시 작업 수 변경, 특징 판단 왕복 뒤의 접수를 확인했다. 진행 중인 HTTP 호출 취소는 두 경로에서 3D 모델링 준비 확인 중인 호출로 확인했고, 유지 관리 작업의 취소는 엔진 시작 작업으로 확인했다. 모델 삭제의 취소는 실행으로 확인하지 않았다. 실행 중인 이전 버전에는 소스 변경만으로 새 도구가 추가되지 않는다.
 
 ## 에셋 제작 호출
 
@@ -373,7 +379,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 }
 ```
 
-응답은 `accepted=true`, `request_id`, `result_tool`, `status_tool`이다. `request_id`는 기존 관리 작업 폴더의 32자리 GUID이며 완료 ID나 별도 저장소를 새로 만들지 않는다. 공용 작업 제목은 `3D [<request_id>]`다. 접수 뒤 모델 호출·렌더가 실패하거나 취소될 수 있으므로 같은 요청을 재전송하지 말고 조회한다.
+응답은 `accepted=true`, `work_id`, `request_id`, `result_tool`, `status_tool`이다. `work_id`는 공용 큐의 취소와 상태 확인에, `request_id`는 결과 조회에 사용한다. `request_id`는 기존 관리 작업 폴더의 32자리 GUID이며 완료 ID나 별도 저장소를 새로 만들지 않는다. 공용 작업 제목은 `3D [<request_id>]`다. 접수 뒤 모델 호출·렌더가 실패하거나 취소될 수 있으므로 같은 요청을 재전송하지 말고 조회한다.
 
 ### `eidolon_get_modeling_result`
 
@@ -385,12 +391,12 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 | --- | --- |
 | `queued` | 해당 GUID의 공용 대기 제목이 현재 큐에 있음 |
 | `running` | 해당 공용 현재 제목 또는 현재 `ModelingInput`의 GUID와 일치 |
-| `cancelled` | 최근 모델링 요청의 GUID와 실제 취소 처리 상태가 일치 |
-| `failed` | 최근 실패 상태 또는 관리 요청의 기존 `Failure.txt`/실패 완료 표식이 있음 |
+| `cancelled` | 최근 완료 목록에 취소로 남은 요청이거나 마지막 모델링 요청의 취소 처리 상태가 일치. 시작 전에 버린 요청도 포함 |
+| `failed` | 최근 완료 목록의 실패, 최근 실패 상태 또는 관리 요청의 기존 `Failure.txt`/실패 완료 표식이 있음 |
 | `completed` | 완료 표식과 필수 결과 파일 및 삼각형 수가 확인됨 |
 | `unknown` | 폴더는 있으나 상태·완료 증거가 불충분하거나 옛 `Refined` 결과의 최종 선택을 복원할 수 없음 |
 | `not_found` | 현재 큐·최근 실행 상태·관리 폴더에서 요청을 찾지 못함. 오류 응답의 JSON 텍스트로 제공 |
 
-`completed=false`는 완료가 아니다. 대기·실행·취소·실패 응답은 `status_tool`, `cancel_tool`, `clear_pending_tool`로 기존 도구를 안내한다. `eidolon_get_status`의 정확한 `active_request`를 `eidolon_cancel_work`에 주고, 대기 요청 전체를 버릴 때는 기존 `eidolon_clear_pending`을 사용한다. 시작 전 비운 요청, 과거 취소, 앱 재시작 이후의 비영속 상태는 남은 증거 없이 취소나 실패로 단정하지 않는다. 취소 상태와 부분 산출물은 별개이며, 새 결과 이력 저장소나 영속 취소 표식은 추가하지 않는다.
+`completed=false`는 완료가 아니다. 대기·실행·취소·실패 응답은 `status_tool`, `cancel_tool`, `clear_pending_tool`로 기존 도구를 안내한다. 취소할 때는 접수 응답의 `work_id`나 `eidolon_get_status`에서 제목이 `3D [<request_id>]`인 요청의 `work_id`를 `eidolon_cancel_work`에 주고, 대기 요청 전체를 버릴 때는 기존 `eidolon_clear_pending`을 사용한다. 최근 완료 목록에 남아 있는 동안에는 `eidolon_get_status`와 같은 취소·실패 상태로 답한다. 20건 밖으로 밀려났거나 앱을 재시작한 뒤에는 남은 증거 없이 취소나 실패로 단정하지 않으므로 시작 전에 버린 요청은 `not_found`가 된다. 취소 상태와 부분 산출물은 별개이며, 새 결과 이력 저장소나 영속 취소 표식은 추가하지 않는다.
 
-이번 연결은 App `McpService`·`ModelingViewModel`과 기존 루트 주입에 한정한다. MCP.Core 전송·서브모듈, 모델링 엔진·Python·생성 UI·다국어 원본은 변경하지 않았다. 도구 등록·실행·렌더·실제 취소·빌드·테스트 검증은 수행하지 않았다. 모델링 실행과 원본 보호는 [3D 모델링](Modeling.md#모델링-mcp)을 따른다.
+이번 연결은 App `McpService`·`ModelingViewModel`과 기존 루트 주입에 한정한다. MCP.Core 전송·서브모듈, 모델링 엔진·Python·생성 UI·다국어 원본은 변경하지 않았다. 요청 접수, 작성 단계의 진행 상태와 취소는 앱을 실행해 확인했으며 렌더·검토 단계와 완료 결과 조회는 확인하지 않았다. 모델링 실행과 원본 보호는 [3D 모델링](Modeling.md#모델링-mcp)을 따른다.

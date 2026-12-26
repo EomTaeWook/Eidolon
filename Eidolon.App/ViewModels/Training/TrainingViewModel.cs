@@ -19,6 +19,7 @@ namespace Eidolon.App.ViewModels
         private bool _continueTraining;
         private decimal _trainingSteps = TrainingPreset.MaxSteps;
         private bool _trainingActive;
+        private WorkRequest _activeRequest;
         private bool _trainingCancellationRequested;
         private bool _trainingRegistering;
         private bool _hasTrainingRemainingTime;
@@ -308,11 +309,11 @@ namespace Eidolon.App.ViewModels
             {
                 return;
             }
-            string activeRequest = Session.ActiveRequestTitle;
+            WorkRequest activeRequest = _activeRequest;
             _trainingCancellationRequested = true;
             Session.Status = _strings.GetString("EidolonText328");
             RefreshTrainingState();
-            await _work.CancelCurrentAsync(activeRequest);
+            await activeRequest.CancelAsync();
         }
 
         private StudioMessageCode TrainingInputIssue()
@@ -437,13 +438,15 @@ namespace Eidolon.App.ViewModels
             return Task.CompletedTask;
         }
 
-        internal void EnqueueTraining(DesktopSettings settings, TrainingInput input)
+        internal WorkRequest EnqueueTraining(DesktopSettings settings, TrainingInput input)
         {
             if (Session.CanQueue == false)
             {
                 throw new InvalidOperationException("The application is not ready to queue a LoRA training request.");
             }
-            _work.Enqueue(_strings.GetString("EidolonText108") + " · " + input.Name, token => TrainAsync(settings, input, token));
+            WorkRequest request = null;
+            request = _work.Enqueue(_strings.GetString("EidolonText108") + " · " + input.Name, token => TrainAsync(settings, input, request, token));
+            return request;
         }
 
         private TrainingInput CreateTrainingInput()
@@ -469,8 +472,9 @@ namespace Eidolon.App.ViewModels
             return input;
         }
 
-        private async Task TrainAsync(DesktopSettings settings, TrainingInput input, CancellationToken token)
+        private async Task TrainAsync(DesktopSettings settings, TrainingInput input, WorkRequest request, CancellationToken token)
         {
+            _activeRequest = request;
             _trainingActive = true;
             _trainingCancellationRequested = false;
             _trainingRegistering = false;
@@ -499,6 +503,7 @@ namespace Eidolon.App.ViewModels
             finally
             {
                 _trainingActive = false;
+                _activeRequest = null;
                 _hasTrainingRemainingTime = false;
                 RefreshTrainingState();
             }

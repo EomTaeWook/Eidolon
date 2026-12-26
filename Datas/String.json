@@ -4142,8 +4142,8 @@
   {
     "Id": 3275,
     "Name": "EidolonText195",
-    "Kor": "\uC0DD\uC131\u00B7\uD3B8\uC9D1\u00B7\uD559\uC2B5\uACFC \uC5D0\uC14B \uC694\uCCAD\uC740 \uC21C\uC11C\uB300\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uD558\uB2E8\uC740 \uC0C1\uD0DC\u00B7\uC9C4\uD589\uB960\u00B7\uD559\uC2B5 \uC608\uC0C1 \uB0A8\uC740 \uC2DC\uAC04\u00B7\uB300\uAE30 \uAC74\uC218\uB9CC \uD45C\uC2DC\uD569\uB2C8\uB2E4. \uCDE8\uC18C\uC640 \uB300\uAE30\uC5F4 \uBE44\uC6B0\uAE30\uB294 \uD574\uB2F9 \uD654\uBA74\uC758 \uC2E4\uD589 \uC601\uC5ED\uC5D0\uC11C \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uC571\uC744 \uC885\uB8CC\uD558\uBA74 \uC2E4\uD589 \uC911\uC778 \uC791\uC5C5\uACFC \uB300\uAE30 \uC694\uCCAD\uC744 \uC815\uB9AC\uD569\uB2C8\uB2E4.",
-    "Eng": "Generation, editing, training and asset requests run in order. The footer shows status, progress, estimated training time remaining and pending count. Use cancellation and queue actions in the current screen. Closing the app cleans up active and queued requests."
+    "Kor": "\uC0DD\uC131\u00B7\uD3B8\uC9D1\u00B7\uD559\uC2B5\uACFC \uC5D0\uC14B \uC694\uCCAD\uC740 \uC21C\uC11C\uB300\uB85C \uC2DC\uC791\uD558\uBA70 Codex \uC774\uBBF8\uC9C0 \uC694\uCCAD\uC740 \uC124\uC815\uD55C \uB3D9\uC2DC \uC791\uC5C5 \uC218\uAE4C\uC9C0 \uD568\uAED8 \uC2E4\uD589\uD569\uB2C8\uB2E4. \uD558\uB2E8\uC740 \uC0C1\uD0DC\u00B7\uC9C4\uD589\uB960\u00B7\uC2E4\uD589 \uC911\uC778 \uC694\uCCAD\u00B7\uD559\uC2B5 \uC608\uC0C1 \uB0A8\uC740 \uC2DC\uAC04\u00B7\uB300\uAE30 \uAC74\uC218\uB97C \uD45C\uC2DC\uD569\uB2C8\uB2E4. \uCDE8\uC18C\uC640 \uB300\uAE30\uC5F4 \uBE44\uC6B0\uAE30\uB294 \uD574\uB2F9 \uD654\uBA74\uC758 \uC2E4\uD589 \uC601\uC5ED\uC5D0\uC11C \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uC571\uC744 \uC885\uB8CC\uD558\uBA74 \uC2E4\uD589 \uC911\uC778 \uC791\uC5C5\uACFC \uB300\uAE30 \uC694\uCCAD\uC744 \uC815\uB9AC\uD569\uB2C8\uB2E4.",
+    "Eng": "Generation, editing, training and asset requests start in order, and Codex image requests run together up to the number you set. The footer shows status, progress, running requests, estimated training time remaining and pending count. Use cancellation and queue actions in the current screen. Closing the app cleans up active and queued requests."
   },
   {
     "Id": 3276,
@@ -4460,8 +4460,8 @@
   {
     "Id": 3328,
     "Name": "EidolonText248",
-    "Kor": "\uC0DD\uC131\u00B7\uD559\uC2B5 \uC694\uCCAD\uC740 \uC21C\uC11C\uB300\uB85C \uC2E4\uD589\uB429\uB2C8\uB2E4. \uC2E4\uD589 \uC911\uC5D0\uB3C4 \uB2E4\uC74C \uC694\uCCAD\uC744 \uCD94\uAC00\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
-    "Eng": "Generation and training requests run in order. You can add another request while a job is running."
+    "Kor": "\uC0DD\uC131\u00B7\uD559\uC2B5 \uC694\uCCAD\uC740 \uC21C\uC11C\uB300\uB85C \uC2DC\uC791\uD569\uB2C8\uB2E4. \uC2E4\uD589 \uC911\uC5D0\uB3C4 \uB2E4\uC74C \uC694\uCCAD\uC744 \uCD94\uAC00\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+    "Eng": "Generation and training requests start in order. You can add another request while a job is running."
   },
   {
     "Id": 3329,
@@ -7864,5 +7864,29 @@
     "Name": "EidolonText840",
     "Kor": "\uB808\uBCA8\uC774 \uB192\uC744\uC218\uB85D \uC2DC\uAC04\uACFC \uC0AC\uC6A9\uB7C9\uC774 \uB298 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBAA8\uB378 \uAE30\uBCF8\uAC12\uC744 \uC120\uD0DD\uD574\uB3C4 GPT-6.3 Astra\uC758 3D \uBAA8\uB378\uB9C1\uC5D0\uB294 persistent\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4.",
     "Eng": "Higher levels can take more time and usage. Even with Model default, GPT-6.3 Astra 3D modeling uses persistent."
+  },
+  {
+    "Id": 3920,
+    "Name": "EidolonText841",
+    "Kor": "\uB3D9\uC2DC \uC791\uC5C5 \uC218",
+    "Eng": "Concurrent jobs"
+  },
+  {
+    "Id": 3921,
+    "Name": "EidolonText842",
+    "Kor": "\uC774\uBBF8\uC9C0 \uC0DD\uC131\u00B7\uD3B8\uC9D1, \uD2B9\uC9D5 \uC77D\uAE30, \uB2E4\uBA74\uB3C4 \uC694\uCCAD\uC744 \uC774 \uC218\uB9CC\uD07C \uD568\uAED8 \uC2E4\uD589\uD569\uB2C8\uB2E4. \uB298\uB9AC\uBA74 Codex \uC0AC\uC6A9 \uD55C\uB3C4\uB97C \uB354 \uBE68\uB9AC \uC18C\uBAA8\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. 3D \uBAA8\uB378\uB9C1\uACFC \uB85C\uCEEC \uC791\uC5C5\uC740 \uD558\uB098\uC529 \uC2E4\uD589\uD569\uB2C8\uB2E4.",
+    "Eng": "Runs up to this many image generation, editing, feature reading and multi-view requests together. Higher values can use your Codex limits faster. 3D modeling and local jobs run one at a time."
+  },
+  {
+    "Id": 3922,
+    "Name": "EidolonText843",
+    "Kor": "{0}\uAC1C \uC791\uC5C5 \uB3D9\uC2DC \uC9C4\uD589 \uC911",
+    "Eng": "{0} jobs running"
+  },
+  {
+    "Id": 3923,
+    "Name": "EidolonText844",
+    "Kor": "\uC124\uC815 \uD30C\uC77C\uC758 \uB3D9\uC2DC \uC791\uC5C5 \uC218\uAC00 \uD5C8\uC6A9 \uBC94\uC704\uB97C \uBC97\uC5B4\uB0AC\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The number of concurrent jobs in the settings file is outside the allowed range."
   }
 ]

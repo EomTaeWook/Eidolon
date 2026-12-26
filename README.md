@@ -10,11 +10,11 @@ ComfyUI와 설치된 Codex 중 생성 방식을 선택하고, 공통 생성 지�
 
 | 운영체제 | 다운로드 |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.13-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.13-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.13-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.14-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.14-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.14-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-x64.app.zip) |
 
-[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.13)
+[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.14)
 
 Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`을 쓰기 가능한 Applications 폴더로 옮긴 뒤 Finder에서 실행하세요. 별도 .NET 설치는 필요 없습니다. 맥 배포는 ad-hoc 서명이며 Apple 공증이 없어 최초 실행 시 시스템 설정의 개인정보 보호 및 보안에서 허용이 필요할 수 있습니다.
 
@@ -69,7 +69,7 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 - **3D 모델링**: 이미지·다면도에서 모델 생성, 기존 3D 프로젝트 수정, 3D 미리보기, 삼각형 상한과 프로젝트·GLB 저장
 - **모델·LoRA**: safetensors 폴더 조회, SD 1.5·SDXL 계열 관리, LoRA 선택과 트리거 자동 적용
 - **LoRA 학습**: 학습 데이터 자동 준비, 새 학습·이어 학습, 빠른 학습 설정, 취소와 예상 남은 시간
-- **작업 관리**: 공용 대기열, 실행 중 다음 요청 추가, 취소·대기 요청 비우기, 원본과 실행 로그 보존
+- **작업 관리**: 공용 대기열, Codex 이미지 요청 동시 실행, 실행 중 다음 요청 추가, 취소·대기 요청 비우기, 원본과 실행 로그 보존
 - **설정·연결**: 한국어·영어, 라이트·블랙 테마, 저장 폴더, 외부 ComfyUI 서버와 MCP
 
 다면도는 참고 이미지 기반 초안입니다. 생성된 외형·시점은 사용 목적에 맞게 검토하세요. Windows x64와 macOS(Apple Silicon·Intel)용 배포 파일을 제공합니다.
@@ -80,7 +80,7 @@ Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`�
 
 1. Windows는 릴리스 EXE를 실행합니다. macOS는 ZIP을 풀고 `Eidolon.app`을 응용 프로그램 폴더로 옮겨 실행합니다.
 2. **생성 환경 → 생성 방식**에서 ComfyUI 또는 Codex를 선택합니다.
-3. Codex는 설치된 Codex에서 먼저 로그인합니다. 실행 모델은 가져온 목록에서 선택하며 기본 모델 항목은 CLI 기본값을 사용합니다. 추론 레벨은 모델이 지원하는 항목에서 고를 수 있습니다. 앱이 실행 파일을 찾지 못하면 Windows에서는 `codex.exe`, macOS에서는 `codex` 파일을 선택하세요.
+3. Codex는 설치된 Codex에서 먼저 로그인합니다. 실행 모델은 가져온 목록에서 선택하며 기본 모델 항목은 CLI 기본값을 사용합니다. 추론 레벨은 모델이 지원하는 항목에서 고를 수 있고, 함께 실행할 작업 수도 정할 수 있습니다. 앱이 실행 파일을 찾지 못하면 Windows에서는 `codex.exe`, macOS에서는 `codex` 파일을 선택하세요.
 4. ComfyUI는 **설정 → 엔진 → ComfyUI**에서 준비합니다. **생성 환경 → 모델·LoRA**에서 모델을 설치하거나 모델 폴더·LoRA 폴더에 `.safetensors` 파일을 넣고 새로고침합니다.
 5. **생성 환경 → 공통 생성 지침**에서 지침·제외할 요소와 프리셋을 정한 뒤 **생성 환경 저장**을 누릅니다. **이미지 생성**에서 설명을 입력해 요청을 추가하세요.
 

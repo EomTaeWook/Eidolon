@@ -4,6 +4,7 @@ using Dignus.Log;
 using Eidolon.App.Services;
 using Eidolon.App.Localization;
 using Eidolon.App.Presenters;
+using Eidolon.Core.Application;
 using Eidolon.Core.Domain;
 using Eidolon.Core.Infrastructure;
 
@@ -126,6 +127,14 @@ namespace Eidolon.App.ViewModels
             }
         }
 
+        public string RunningRequestsCaption
+        {
+            get
+            {
+                return string.Join(" / ", _work.GetRunningRequests().Select(request => request.NumberedTitle));
+            }
+        }
+
         public string Status
         {
             get
@@ -244,13 +253,14 @@ namespace Eidolon.App.ViewModels
                 return;
             }
             PendingRequests.Clear();
-            foreach (string title in _work.GetPendingTitles())
+            foreach (WorkRequest request in _work.GetPendingRequests())
             {
-                PendingRequests.Add(new QueuedWorkItem(title));
+                PendingRequests.Add(new QueuedWorkItem(request.NumberedTitle));
             }
             Raise(nameof(HasPendingRequests));
             Raise(nameof(QueueSummary));
             Raise(nameof(ActiveRequestTitle));
+            Raise(nameof(RunningRequestsCaption));
             Raise(nameof(IsIdle));
             Raise(nameof(CanQueue));
 
@@ -266,11 +276,31 @@ namespace Eidolon.App.ViewModels
         private void OnWorkStarted()
         {
             IsBusy = true;
-            Error = string.Empty;
+            if (_work.RunningCount == 1)
+            {
+                Error = string.Empty;
+            }
+            ShowRunningWork();
+        }
+
+        private void ShowRunningWork()
+        {
+            if (_work.RunningCount == 1)
+            {
+                WorkProgress progress = _work.LatestProgress;
+                if (progress != null)
+                {
+                    ShowProgress(progress);
+                    return;
+                }
+                Status = _strings.GetString("EidolonText227");
+            }
+            else
+            {
+                Status = _strings.Format("EidolonText843", _work.RunningCount);
+            }
             Percent = 0;
             Indeterminate = true;
-            Status = _strings.GetString("EidolonText227");
-
         }
 
         private void OnWorkFinished(StudioWorkState state, Exception failure)
@@ -284,8 +314,15 @@ namespace Eidolon.App.ViewModels
                 Status = _strings.GetString("EidolonText229");
                 Error = _strings.GetExceptionMessage(failure);
             }
-            IsBusy = false;
-            Indeterminate = false;
+            if (_work.RunningCount > 0)
+            {
+                ShowRunningWork();
+            }
+            else
+            {
+                IsBusy = false;
+                Indeterminate = false;
+            }
             RefreshAvailability();
         }
 
@@ -393,6 +430,7 @@ namespace Eidolon.App.ViewModels
         internal void LoadSettings()
         {
             Settings = _settingsStore.Load();
+            _work.ConcurrencyLimit = Settings.CodexConcurrentJobs;
             SettingsDraft = Settings.Copy();
             Raise(nameof(SettingsDraft));
         }
@@ -401,6 +439,7 @@ namespace Eidolon.App.ViewModels
         {
             _settingsStore.Save(settings);
             Settings = settings;
+            _work.ConcurrencyLimit = settings.CodexConcurrentJobs;
             RefreshAvailability();
         }
 
@@ -426,6 +465,15 @@ namespace Eidolon.App.ViewModels
         }
 
         private void OnWorkProgress(WorkProgress progress)
+        {
+            if (_work.RunningCount > 1)
+            {
+                return;
+            }
+            ShowProgress(progress);
+        }
+
+        private void ShowProgress(WorkProgress progress)
         {
             Status = _strings.Format(progress.Code, progress.Arguments);
             Percent = progress.Percent;

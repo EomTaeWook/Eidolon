@@ -58,6 +58,15 @@
           </StackPanel>
         </Button>
       </Grid>
+      <ScrollViewer MaxHeight="112" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !!RunningImageRequests.Count}">
+        <ItemsControl ItemsSource="{Binding RunningImageRequests}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RunningWorkViewModel">
+              <views:RunningWorkView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
       <views:PendingWorkView DataContext="{Binding Session}" />
     </StackPanel>
   </Border>

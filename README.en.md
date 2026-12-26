@@ -10,11 +10,11 @@ Choose ComfyUI or your installed Codex, then work with shared generation guideli
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.13-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.13-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.13-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.13/Eidolon-v1.0.13-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.14-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.14-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.14-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-x64.app.zip) |
 
-[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.13)
+[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.14)
 
 On Windows, run the single `.exe`. On Mac, extract the ZIP, move `Eidolon.app` to a writable Applications folder, and open it in Finder. No separate .NET installation is required. The Mac apps are ad-hoc signed without Apple notarization; the first launch may require approval under Privacy & Security in System Settings.
 
@@ -69,7 +69,7 @@ The generated woodland image is in the white-background group. Training was not 
 - **3D modeling**: Create from one image or multiple views, edit 3D projects, preview in 3D, set a triangle limit, and save projects or GLB files
 - **Models and LoRAs**: safetensors folder scanning, SD 1.5 and SDXL families, compatible LoRA selection, and automatic trigger words
 - **LoRA training**: Automatic dataset preparation, new or continued training, quick settings, cancellation, and estimated time remaining
-- **Jobs**: A shared queue, additional requests while running, cancellation, pending-request cleanup, and preserved originals and logs
+- **Jobs**: A shared queue, concurrent Codex image requests, additional requests while running, cancellation, pending-request cleanup, and preserved originals and logs
 - **Settings and connections**: Korean and English, light and black themes, output folder, external ComfyUI servers, and MCP
 
 Multiple views are reference-based drafts. Review generated appearance and viewpoints for your use case. Packages are available for Windows x64 and macOS (Apple Silicon and Intel).
@@ -80,7 +80,7 @@ Multiple views are reference-based drafts. Review generated appearance and viewp
 
 1. On Windows, run the release EXE. On macOS, extract the ZIP, move `Eidolon.app` to Applications, and open it.
 2. Open **Generation environment > Generation methods**, then choose ComfyUI or Codex.
-3. For Codex, sign in to your installed Codex. Choose an execution model from the retrieved list; Default model uses the CLI default. You can choose a reasoning level from those the model supports. If Eidolon cannot locate the executable, select `codex.exe` on Windows or `codex` on macOS.
+3. For Codex, sign in to your installed Codex. Choose an execution model from the retrieved list; Default model uses the CLI default. You can choose a reasoning level from those the model supports and set how many jobs run together. If Eidolon cannot locate the executable, select `codex.exe` on Windows or `codex` on macOS.
 4. Set up ComfyUI in **Settings > Engine > ComfyUI**. Install a model in **Generation environment > Models and LoRAs**, or put `.safetensors` files in the model or LoRA folder and refresh.
 5. Open **Generation environment > Shared generation instructions**, set guidelines, exclusions and presets, save the generation environment, and submit a description in **Generate**.
 

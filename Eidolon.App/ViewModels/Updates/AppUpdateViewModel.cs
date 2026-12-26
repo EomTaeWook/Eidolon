@@ -4,6 +4,7 @@ using Dignus.Log;
 using Eidolon.App.Localization;
 using Eidolon.App.Presenters;
 using Eidolon.App.Services;
+using Eidolon.Core.Application;
 
 namespace Eidolon.App.ViewModels
 {
@@ -16,6 +17,7 @@ namespace Eidolon.App.ViewModels
         private ApplicationUpdateInstallPlan _plan;
         private VerifiedApplicationUpdate _download;
         private CancellationTokenSource _requestLifetime;
+        private WorkRequest _installRequest;
         private Task _checking = Task.CompletedTask;
         private Exception _failure;
         private bool _busy;
@@ -280,7 +282,7 @@ namespace Eidolon.App.ViewModels
             RefreshState();
             try
             {
-                _work.Enqueue(_strings.GetString("EidolonText669"), token => Session.ExecuteMaintenanceAsync(PrepareInstallAsync, token), OnDiscarded);
+                _installRequest = _work.Enqueue(_strings.GetString("EidolonText669"), token => Session.ExecuteMaintenanceAsync(PrepareInstallAsync, token), OnDiscarded);
             }
             catch
             {
@@ -446,7 +448,7 @@ namespace Eidolon.App.ViewModels
         {
             if (_installing == true)
             {
-                await _work.CancelCurrentAsync();
+                await _installRequest.CancelAsync();
             }
             if (_requestLifetime == null)
             {

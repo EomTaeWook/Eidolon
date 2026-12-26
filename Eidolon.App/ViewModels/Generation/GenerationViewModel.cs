@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Media.Imaging;
@@ -39,6 +40,7 @@ namespace Eidolon.App.ViewModels
         private bool _editingMaskOpen;
         private bool _isErasingMask;
         private double _editingBrushSize = 32;
+        public ObservableCollection<RunningWorkViewModel> RunningImageRequests { get; private set; } = new ObservableCollection<RunningWorkViewModel>();
         public AsyncCommand GenerateCommand { get; private set; }
         public AsyncCommand EditImageCommand { get; private set; }
         public AsyncCommand ConvertPromptCommand { get; private set; }
@@ -750,7 +752,7 @@ namespace Eidolon.App.ViewModels
             RefreshReferenceFeatures();
             try
             {
-                _work.Enqueue(_strings.GetString("EidolonText734") + " · " + input.ImageName, cancellationToken => ReadReferenceFeaturesAsync(reference, request, sourceImageData, input, changePrompt, editing, settings, dataDirectory, cancellationToken), () => Dispatcher.UIThread.Post(() =>
+                _work.Enqueue(_strings.GetString("EidolonText734") + " · " + input.ImageName, true, (progress, cancellationToken) => ReadReferenceFeaturesAsync(reference, request, sourceImageData, input, changePrompt, editing, settings, dataDirectory, progress, cancellationToken), () => Dispatcher.UIThread.Post(() =>
                 {
                     reference.FinishFeaturesRead(request);
                     RefreshReferenceFeatures();
@@ -767,7 +769,7 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        private async Task ReadReferenceFeaturesAsync(GenerationReferenceDraft reference, int request, byte[] sourceImageData, GenerationReferenceInput input, string changePrompt, bool editing, DesktopSettings settings, string dataDirectory, CancellationToken cancellationToken)
+        private async Task ReadReferenceFeaturesAsync(GenerationReferenceDraft reference, int request, byte[] sourceImageData, GenerationReferenceInput input, string changePrompt, bool editing, DesktopSettings settings, string dataDirectory, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
             using CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Session.Lifetime);
             try
@@ -777,7 +779,7 @@ namespace Eidolon.App.ViewModels
                     return;
                 }
                 reference.FeaturesCancellation = lifetime;
-                string features = await _codexImageEngine.DescribeReferenceFeaturesAsync(settings, input, changePrompt, dataDirectory, _work.Progress, lifetime.Token);
+                string features = await _codexImageEngine.DescribeReferenceFeaturesAsync(settings, input, changePrompt, dataDirectory, progress, lifetime.Token);
                 lifetime.Token.ThrowIfCancellationRequested();
                 if (IsCurrentReferenceFeatures(reference, request, sourceImageData, changePrompt, editing, settings) == false)
                 {
@@ -1102,12 +1104,12 @@ namespace Eidolon.App.ViewModels
             return Task.CompletedTask;
         }
 
-        internal void EnqueueGeneration(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, string titleKey)
+        internal WorkRequest EnqueueGeneration(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, string titleKey)
         {
-            EnqueueGeneration(settings, prompt, model, loras, removeBackground, seed, reference, titleKey, true);
+            return EnqueueGeneration(settings, prompt, model, loras, removeBackground, seed, reference, titleKey, true);
         }
 
-        private void EnqueueGeneration(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, string titleKey, bool allowAutomaticPromptConversion)
+        private WorkRequest EnqueueGeneration(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, string titleKey, bool allowAutomaticPromptConversion)
         {
             if (Session.CanQueue == false)
             {
@@ -1121,7 +1123,9 @@ namespace Eidolon.App.ViewModels
                     usePromptConversion = _runtimeInstaller.IsPromptConverterInstalled(settings.InstallDirectory);
                 }
             }
-            _work.Enqueue(_strings.GetString(titleKey) + " · " + prompt, cancellationToken => GenerateAsync(settings, prompt, model, loras, removeBackground, seed, reference, usePromptConversion, cancellationToken));
+            bool isConcurrent = settings.GenerationBackend == GenerationBackend.Codex;
+            WorkRequest request = null;
+            request = _work.Enqueue(_strings.GetString(titleKey) + " · " + prompt, isConcurrent, (progress, cancellationToken) => RunImageRequestAsync(request, () => GenerateAsync(settings, prompt, model, loras, removeBackground, seed, reference, usePromptConversion, progress, cancellationToken)));
             _lastQueuedGenerationSeed = string.Empty;
             if (settings.GenerationBackend == GenerationBackend.ComfyUI)
             {
@@ -1129,21 +1133,36 @@ namespace Eidolon.App.ViewModels
             }
             Raise(nameof(HasQueuedGenerationSeed));
             Raise(nameof(QueuedGenerationSeedCaption));
+            return request;
         }
 
-        private async Task GenerateAsync(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, bool usePromptConversion, CancellationToken cancellationToken)
+        private async Task RunImageRequestAsync(WorkRequest request, Func<Task> generate)
+        {
+            RunningWorkViewModel work = new RunningWorkViewModel(request, OnCommandError);
+            RunningImageRequests.Add(work);
+            try
+            {
+                await generate();
+            }
+            finally
+            {
+                RunningImageRequests.Remove(work);
+            }
+        }
+
+        private async Task GenerateAsync(DesktopSettings settings, string prompt, ModelAsset model, List<ModelAsset> loras, bool removeBackground, long seed, GenerationReferenceInput reference, bool usePromptConversion, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
             string convertedPrompt = string.Empty;
             if (usePromptConversion == true)
             {
                 string modelGuidance = Assets.GetModelPromptGuidance(model);
-                convertedPrompt = await _promptConverter.ConvertAsync(settings, prompt, modelGuidance, _work.Progress, cancellationToken);
+                convertedPrompt = await _promptConverter.ConvertAsync(settings, prompt, modelGuidance, progress, cancellationToken);
                 if (string.IsNullOrWhiteSpace(convertedPrompt) == true)
                 {
                     throw new StudioException(StudioMessageCode.PromptConversionFailed);
                 }
             }
-            JobRecord job = await _studio.GenerateAsync(settings, prompt, model, loras, removeBackground, seed, reference, _work.Progress, cancellationToken, convertedPrompt);
+            JobRecord job = await _studio.GenerateAsync(settings, prompt, model, loras, removeBackground, seed, reference, progress, cancellationToken, convertedPrompt);
             string path = _jobs.ImagePath(job, job.ImageFiles.Last());
             GenerationImage image = await Task.Run(() => _jobs.FindGenerationImage(job.OutputDirectory, path, cancellationToken), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();

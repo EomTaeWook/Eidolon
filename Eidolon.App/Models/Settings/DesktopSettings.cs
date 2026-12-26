@@ -8,10 +8,13 @@ namespace Eidolon.App.Services
 {
     public class DesktopSettings : StudioSettings
     {
+        public const int MinimumCodexConcurrentJobs = 1;
+        public const int MaximumCodexConcurrentJobs = 8;
         public AppTheme Theme { get; set; } = AppTheme.Light;
         public AppLanguage Language { get; set; }
         public ObservableCollection<PromptPreset> PromptPresets { get; set; } = new ObservableCollection<PromptPreset>();
         public string ActivePromptPresetId { get; set; } = string.Empty;
+        public int CodexConcurrentJobs { get; set; } = 2;
         [JsonExtensionData]
         public Dictionary<string, JsonElement> AdditionalSettings { get; set; } = new Dictionary<string, JsonElement>();
 
@@ -54,7 +57,8 @@ namespace Eidolon.App.Services
                 GenerationBackend = GenerationBackend,
                 CodexExecutablePath = CodexExecutablePath,
                 CodexModel = CodexModel,
-                CodexReasoningEffort = CodexReasoningEffort
+                CodexReasoningEffort = CodexReasoningEffort,
+                CodexConcurrentJobs = CodexConcurrentJobs
             };
         }
 
@@ -68,6 +72,14 @@ namespace Eidolon.App.Services
             if (Enum.IsDefined(Theme) == false)
             {
                 throw new InvalidOperationException("EidolonText020");
+            }
+            if (CodexConcurrentJobs < MinimumCodexConcurrentJobs)
+            {
+                throw new InvalidOperationException("EidolonText844");
+            }
+            if (CodexConcurrentJobs > MaximumCodexConcurrentJobs)
+            {
+                throw new InvalidOperationException("EidolonText844");
             }
             if (PromptPresets == null || ActivePromptPresetId == null)
             {
