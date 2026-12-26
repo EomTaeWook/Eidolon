@@ -27,7 +27,8 @@ function Get-ReleaseContext([string] $Version) {
         PublishDirectory = Join-Path $releaseDirectory 'publish'
         PublicDirectory = Join-Path $releaseDirectory 'public'
         PreviousDirectory = Join-Path $releaseDirectory 'previous'
-        PreviousListPath = Join-Path $releaseDirectory 'Previous-Release-Assets.json'
+        PreviousListPath = Join-Path $releaseDirectory 'previous/Previous-Release-Assets.json'
+        DeletedListPath = Join-Path $releaseDirectory 'Deleted-Release-Asset-Ids.txt'
         SourceCommitPath = Join-Path $releaseDirectory 'source-commit.txt'
     }
 }
@@ -109,6 +110,43 @@ function Get-PublicPreviousReleases($Context) {
     Invoke-RestMethod -Uri "$($Context.PublicApi)/releases?per_page=100" -Headers $publicHeaders -TimeoutSec 30 -FollowRelLink |
         ForEach-Object { $_ } |
         Where-Object tag_name -CNE $Context.Tag
+}
+
+# Compares the saved list with GitHub in both directions, and with the saved copies.
+# An asset may be missing on GitHub only if the removal script recorded its deletion.
+function Assert-PreviousReleases($Context, $Releases) {
+    if (!(Test-Path -LiteralPath $Context.PreviousListPath -PathType Leaf)) {
+        throw "The list of previous releases has not been saved: $($Context.PreviousListPath)."
+    }
+    $records = @(Get-Content -LiteralPath $Context.PreviousListPath -Raw | ConvertFrom-Json)
+    $deletedIds = @()
+    if (Test-Path -LiteralPath $Context.DeletedListPath) { $deletedIds = @(Get-Content -LiteralPath $Context.DeletedListPath) }
+    foreach ($release in $Releases) {
+        if (!($records | Where-Object { $_.releaseId -eq $release.id -and $_.tag -ceq $release.tag_name })) {
+            throw "The release is not in the saved list: $($release.tag_name)."
+        }
+    }
+    foreach ($record in $records) {
+        $release = $Releases | Where-Object id -EQ $record.releaseId
+        if (!$release) { throw "A saved release is missing on GitHub: $($record.tag)." }
+        foreach ($asset in $release.assets) {
+            $saved = $record.assets | Where-Object id -EQ $asset.id
+            if (!$saved -or $saved.name -cne $asset.name -or $saved.size -ne $asset.size -or $saved.digest -cne $asset.digest) {
+                throw "The asset is not in the saved list: $($record.tag)/$($asset.name)."
+            }
+        }
+        $currentIds = @($release.assets | ForEach-Object id)
+        foreach ($saved in $record.assets) {
+            $label = "$($record.tag)/$($saved.name)"
+            if ($saved.id -notin $currentIds -and "$($saved.id)" -notin $deletedIds) {
+                throw "A saved asset is missing on GitHub: $label."
+            }
+            $copyPath = Join-Path $Context.PreviousDirectory $label
+            if (!(Test-Path -LiteralPath $copyPath -PathType Leaf) -or (Get-FileDigest $copyPath) -cne $saved.digest) {
+                throw "The saved copy does not match the saved list: $label."
+            }
+        }
+    }
 }
 
 Export-ModuleMember -Function *
