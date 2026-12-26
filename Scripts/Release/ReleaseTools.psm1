@@ -1,0 +1,114 @@
+#Requires -Version 7.0
+$ErrorActionPreference = 'Stop'
+$publicHeaders = @{ Accept = 'application/vnd.github+json'; 'Cache-Control' = 'no-cache' }
+
+function Get-ReleaseContext([string] $Version) {
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'A stable Major.Minor.Patch version is required.' }
+    $env:GH_PROMPT_DISABLED = '1'
+    $repository = 'EomTaeWook/Eidolon'
+    $tag = 'v' + $Version
+    $repositoryDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+    $releaseDirectory = Join-Path $repositoryDirectory ('artifacts/release-' + $Version)
+    $packageNames = [ordered]@{
+        'win-x64' = "Eidolon-$tag-win-x64.exe"
+        'osx-arm64' = "Eidolon-$tag-osx-arm64.app.zip"
+        'osx-x64' = "Eidolon-$tag-osx-x64.app.zip"
+    }
+    return [pscustomobject]@{
+        Repository = $repository
+        PublicApi = "https://api.github.com/repos/$repository"
+        Version = $Version
+        Tag = $tag
+        PackageNames = $packageNames
+        ChecksumName = 'SHA256SUMS.txt'
+        AssetNames = @($packageNames.Values) + @('SHA256SUMS.txt')
+        RepositoryDirectory = $repositoryDirectory
+        ReleaseDirectory = $releaseDirectory
+        PublishDirectory = Join-Path $releaseDirectory 'publish'
+        PublicDirectory = Join-Path $releaseDirectory 'public'
+        PreviousDirectory = Join-Path $releaseDirectory 'previous'
+        PreviousListPath = Join-Path $releaseDirectory 'Previous-Release-Assets.json'
+        SourceCommitPath = Join-Path $releaseDirectory 'source-commit.txt'
+    }
+}
+
+# Release notes contain Korean text, so tool output is always decoded as UTF-8.
+function Invoke-Tool([string] $Command, [string[]] $Arguments) {
+    $previousEncoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    try {
+        $output = & $Command @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments -join ' ') failed with exit code $LASTEXITCODE." }
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
+    return $output -join "`n"
+}
+
+function Get-FileDigest([string] $Path) {
+    return 'sha256:' + (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Get-ReleaseCommit($Context) {
+    $commit = (Get-Content -LiteralPath $Context.SourceCommitPath -Raw).Trim()
+    $tagCommit = Invoke-Tool 'git' @('-C', $Context.RepositoryDirectory, 'rev-parse', "$($Context.Tag)^{commit}")
+    if ($tagCommit -cne $commit) { throw "The local tag $($Context.Tag) does not point to the staged source commit." }
+    return $commit
+}
+
+function Get-ReleaseNotes($Context) {
+    $notes = Invoke-Tool 'git' @('-C', $Context.RepositoryDirectory, 'show', "$($Context.Tag):Docs/Releases/$($Context.Version).md")
+    return $notes.Replace("`r`n", "`n").Trim()
+}
+
+function Assert-ReleaseNotes($Context, $Release) {
+    if ("$($Release.body)".Replace("`r`n", "`n").Trim() -cne (Get-ReleaseNotes $Context)) {
+        throw 'The release body differs from the tagged release notes.'
+    }
+}
+
+function Assert-Checksums($Context, [string] $Directory) {
+    $checksums = @(Get-Content -LiteralPath (Join-Path $Directory $Context.ChecksumName))
+    if ($checksums.Count -ne $Context.PackageNames.Count) { throw 'The checksum list has an unexpected number of entries.' }
+    foreach ($name in $Context.PackageNames.Values) {
+        $hash = (Get-FileDigest (Join-Path $Directory $name)).Substring('sha256:'.Length)
+        if ("$hash  $name" -cnotin $checksums) { throw "The checksum list does not match $name." }
+    }
+}
+
+function Assert-ReleaseAsset($Context, $Asset, [string] $Directory) {
+    if ($Asset.name -cnotin $Context.AssetNames) { throw "Unexpected release asset: $($Asset.name)." }
+    $file = Get-Item -LiteralPath (Join-Path $Directory $Asset.name)
+    if ($Asset.state -ne 'uploaded' -or $Asset.size -ne $file.Length -or $Asset.digest -cne (Get-FileDigest $file.FullName)) {
+        throw "The GitHub asset does not match the local file: $($Asset.name)."
+    }
+}
+
+function Assert-ReleaseAssets($Context, $Release, [string] $Directory) {
+    if (@($Release.assets).Count -ne $Context.AssetNames.Count) { throw 'The GitHub release has an unexpected number of assets.' }
+    foreach ($asset in $Release.assets) { Assert-ReleaseAsset $Context $asset $Directory }
+}
+
+function Get-PublicLatestRelease($Context) {
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        if ($attempt -gt 0) { Start-Sleep -Seconds 3 }
+        $latest = Invoke-RestMethod -Uri "$($Context.PublicApi)/releases/latest" -Headers $publicHeaders -TimeoutSec 30
+        if ($latest.tag_name -ceq $Context.Tag) { break }
+    }
+    if ($latest.tag_name -cne $Context.Tag -or $latest.draft -or $latest.prerelease) {
+        throw "$($Context.Tag) is not the public latest stable release."
+    }
+    return $latest
+}
+
+function Get-PublicTagCommit($Context) {
+    return (Invoke-RestMethod -Uri "$($Context.PublicApi)/git/ref/tags/$($Context.Tag)" -Headers $publicHeaders -TimeoutSec 30).object.sha
+}
+
+function Get-PublicPreviousReleases($Context) {
+    Invoke-RestMethod -Uri "$($Context.PublicApi)/releases?per_page=100" -Headers $publicHeaders -TimeoutSec 30 -FollowRelLink |
+        ForEach-Object { $_ } |
+        Where-Object tag_name -CNE $Context.Tag
+}
+
+Export-ModuleMember -Function *
