@@ -137,26 +137,28 @@ function Test-ReleaseAsset($Context, $AssetId) {
     throw "GitHub did not confirm whether the asset still exists: $output"
 }
 
-# Records a deletion only when GitHub confirms it. If the result stays unknown, the last
-# state is requested and the next run stops when the asset is missing.
+# A 4xx answer means that GitHub refused the request, so it is never recorded as a deletion.
+# After a lost response or a server error, an asset that is gone counts as deleted by this
+# request. If the result stays unknown, the last state is requested and the next run stops
+# when the asset is missing.
 function Remove-ReleaseAsset($Context, $AssetId, [string] $Label) {
     Add-DeletionRecord $Context $AssetId 'requested'
     $output = & gh api --method DELETE "repos/$($Context.Repository)/releases/assets/$AssetId" --silent 2>&1
     if ($LASTEXITCODE -ne 0) {
+        if ("$output" -match 'HTTP 4\d\d') {
+            Add-DeletionRecord $Context $AssetId 'failed'
+            throw "GitHub refused to delete the asset: $Label. $output"
+        }
         if (Test-ReleaseAsset $Context $AssetId) {
             Add-DeletionRecord $Context $AssetId 'failed'
             throw "GitHub still has the asset after the deletion failed: $Label. $output"
-        }
-        if ("$output" -match 'HTTP 404') {
-            Add-DeletionRecord $Context $AssetId 'failed'
-            throw "The asset was already gone before the deletion request: $Label."
         }
     }
     Add-DeletionRecord $Context $AssetId 'deleted'
 }
 
 # Compares the saved list with GitHub in both directions, and with the saved copies.
-# An asset may be missing on GitHub only if its deletion by the removal script was confirmed.
+# An asset may be missing on GitHub only if the removal script recorded it as deleted.
 function Assert-PreviousReleases($Context, $Releases) {
     if (!(Test-Path -LiteralPath $Context.PreviousListPath -PathType Leaf)) {
         throw "The list of previous releases has not been saved: $($Context.PreviousListPath)."
