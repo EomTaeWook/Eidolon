@@ -15,17 +15,18 @@ if ((Get-PublicTagCommit $context) -cne (Get-ReleaseCommit $context)) { throw 'T
 # Every check runs before the first deletion.
 $previousReleases = @(Get-PublicPreviousReleases $context)
 Assert-PreviousReleases $context $previousReleases
+$deletionStates = Get-DeletionStates $context
 $removals = @(foreach ($release in $previousReleases) {
     foreach ($asset in $release.assets) {
+        # The public list can briefly show an asset whose deletion is already confirmed.
+        if ($deletionStates["$($asset.id)"] -ceq 'deleted') { continue }
         if ($release.immutable) { throw "The release is immutable: $($release.tag_name)." }
         [pscustomobject]@{ Id = $asset.id; Label = "$($release.tag_name)/$($asset.name)" }
     }
 })
 foreach ($removal in $removals) {
     if ($PSCmdlet.ShouldProcess($removal.Label, 'Delete GitHub release asset')) {
-        # Recorded before the request so that an interrupted run can be resumed.
-        [IO.File]::AppendAllText($context.DeletedListPath, "$($removal.Id)`n")
-        Invoke-Tool 'gh' @('api', '--method', 'DELETE', "repos/$($context.Repository)/releases/assets/$($removal.Id)", '--silent') | Out-Null
+        Remove-ReleaseAsset $context $removal.Id $removal.Label
         "Deleted $($removal.Label)"
     }
 }

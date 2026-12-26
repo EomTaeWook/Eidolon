@@ -1,5 +1,6 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $publicHeaders = @{ Accept = 'application/vnd.github+json'; 'Cache-Control' = 'no-cache' }
 
 function Get-ReleaseContext([string] $Version) {
@@ -28,7 +29,7 @@ function Get-ReleaseContext([string] $Version) {
         PublicDirectory = Join-Path $releaseDirectory 'public'
         PreviousDirectory = Join-Path $releaseDirectory 'previous'
         PreviousListPath = Join-Path $releaseDirectory 'previous/Previous-Release-Assets.json'
-        DeletedListPath = Join-Path $releaseDirectory 'Deleted-Release-Asset-Ids.txt'
+        DeletionRecordPath = Join-Path $releaseDirectory 'previous/Deletion-Records.txt'
         SourceCommitPath = Join-Path $releaseDirectory 'source-commit.txt'
     }
 }
@@ -112,15 +113,56 @@ function Get-PublicPreviousReleases($Context) {
         Where-Object tag_name -CNE $Context.Tag
 }
 
+# The record keeps one line per step: requested before the request, then deleted or failed.
+# It is stored with the saved list, so a new backup never reuses earlier records.
+function Add-DeletionRecord($Context, $AssetId, [ValidateSet('requested', 'deleted', 'failed')][string] $State) {
+    [IO.File]::AppendAllText($Context.DeletionRecordPath, "$State $AssetId`n")
+}
+
+function Get-DeletionStates($Context) {
+    $states = @{}
+    if (Test-Path -LiteralPath $Context.DeletionRecordPath) {
+        foreach ($line in Get-Content -LiteralPath $Context.DeletionRecordPath) {
+            if ($line -cnotmatch '^(requested|deleted|failed) (\d+)$') { throw "The deletion record is damaged: $($Context.DeletionRecordPath)." }
+            $states[$Matches[2]] = $Matches[1]
+        }
+    }
+    return $states
+}
+
+function Test-ReleaseAsset($Context, $AssetId) {
+    $output = & gh api "repos/$($Context.Repository)/releases/assets/$AssetId" --silent 2>&1
+    if ($LASTEXITCODE -eq 0) { return $true }
+    if ("$output" -match 'HTTP 404') { return $false }
+    throw "GitHub did not confirm whether the asset still exists: $output"
+}
+
+# Records a deletion only when GitHub confirms it. If the result stays unknown, the last
+# state is requested and the next run stops when the asset is missing.
+function Remove-ReleaseAsset($Context, $AssetId, [string] $Label) {
+    Add-DeletionRecord $Context $AssetId 'requested'
+    $output = & gh api --method DELETE "repos/$($Context.Repository)/releases/assets/$AssetId" --silent 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        if (Test-ReleaseAsset $Context $AssetId) {
+            Add-DeletionRecord $Context $AssetId 'failed'
+            throw "GitHub still has the asset after the deletion failed: $Label. $output"
+        }
+        if ("$output" -match 'HTTP 404') {
+            Add-DeletionRecord $Context $AssetId 'failed'
+            throw "The asset was already gone before the deletion request: $Label."
+        }
+    }
+    Add-DeletionRecord $Context $AssetId 'deleted'
+}
+
 # Compares the saved list with GitHub in both directions, and with the saved copies.
-# An asset may be missing on GitHub only if the removal script recorded its deletion.
+# An asset may be missing on GitHub only if its deletion by the removal script was confirmed.
 function Assert-PreviousReleases($Context, $Releases) {
     if (!(Test-Path -LiteralPath $Context.PreviousListPath -PathType Leaf)) {
         throw "The list of previous releases has not been saved: $($Context.PreviousListPath)."
     }
     $records = @(Get-Content -LiteralPath $Context.PreviousListPath -Raw | ConvertFrom-Json)
-    $deletedIds = @()
-    if (Test-Path -LiteralPath $Context.DeletedListPath) { $deletedIds = @(Get-Content -LiteralPath $Context.DeletedListPath) }
+    $deletionStates = Get-DeletionStates $Context
     foreach ($release in $Releases) {
         if (!($records | Where-Object { $_.releaseId -eq $release.id -and $_.tag -ceq $release.tag_name })) {
             throw "The release is not in the saved list: $($release.tag_name)."
@@ -138,8 +180,10 @@ function Assert-PreviousReleases($Context, $Releases) {
         $currentIds = @($release.assets | ForEach-Object id)
         foreach ($saved in $record.assets) {
             $label = "$($record.tag)/$($saved.name)"
-            if ($saved.id -notin $currentIds -and "$($saved.id)" -notin $deletedIds) {
-                throw "A saved asset is missing on GitHub: $label."
+            if ($saved.id -notin $currentIds) {
+                $deletionState = $deletionStates["$($saved.id)"]
+                if ($deletionState -ceq 'requested') { throw "A saved asset is missing, but its deletion was never confirmed: $label." }
+                if ($deletionState -cne 'deleted') { throw "A saved asset is missing on GitHub: $label." }
             }
             $copyPath = Join-Path $Context.PreviousDirectory $label
             if (!(Test-Path -LiteralPath $copyPath -PathType Leaf) -or (Get-FileDigest $copyPath) -cne $saved.digest) {
