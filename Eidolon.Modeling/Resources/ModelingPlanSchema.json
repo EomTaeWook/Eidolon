@@ -8,6 +8,7 @@
         "anyOf": [
           { "$ref": "#/$defs/put" },
           { "$ref": "#/$defs/mirror" },
+          { "$ref": "#/$defs/material" },
           { "$ref": "#/$defs/remove" },
           { "$ref": "#/$defs/copy" },
           { "$ref": "#/$defs/fit" }
@@ -118,6 +119,16 @@
         "source": { "type": "string" }
       },
       "required": ["op", "name", "source"],
+      "additionalProperties": false
+    },
+    "material": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["material"] },
+        "name": { "type": "string" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["op", "name", "color"],
       "additionalProperties": false
     },
     "remove": {

@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Dignus.DependencyInjection.Attributes;
+using Dignus.Log;
 using Eidolon.Core.Application;
 using Eidolon.Core.Domain;
 
@@ -231,14 +232,35 @@ namespace Eidolon.App.Services
             else
             {
                 string targetMaterialPath = FindUnusedMaterialPath(targetPath);
-                sourceMaterial.CopyTo(targetMaterialPath);
-                materialFileName = Path.GetFileName(targetMaterialPath);
+                if (TryCopyMaterial(sourceMaterial, targetMaterialPath) == true)
+                {
+                    materialFileName = Path.GetFileName(targetMaterialPath);
+                }
+                else
+                {
+                    missingMaterialMessageKey = "EidolonText872";
+                }
             }
             await WriteObjAsync(sourcePath, targetFile, materialFileName);
             if (missingMaterialMessageKey.Length > 0)
             {
                 // The geometry is saved, but the user must know that its colors are not.
                 throw new InvalidOperationException(_strings.GetString(missingMaterialMessageKey));
+            }
+        }
+
+        private static bool TryCopyMaterial(FileInfo sourceMaterial, string targetMaterialPath)
+        {
+            try
+            {
+                sourceMaterial.CopyTo(targetMaterialPath);
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The geometry is still worth saving. The caller tells the user that its colors are missing.
+                LogHelper.Error(error);
+                return false;
             }
         }
 

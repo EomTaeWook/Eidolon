@@ -207,6 +207,7 @@ namespace Eidolon.Modeling
                 (ModelingDraft draft, ModelingReviewOutcome reviewOutcome) = await BuildDraftAsync(input, executable, directory, progress, reviewStopToken, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 await _resultStore.PublishAsync(directory, draft, reviewOutcome, token).ConfigureAwait(false);
+                // The completion record is the point of no return. A later cancel request keeps the published result.
                 ModelingResult result = await _resultStore.ReadAsync(directory, CancellationToken.None).ConfigureAwait(false);
                 if (result == null)
                 {
@@ -214,11 +215,20 @@ namespace Eidolon.Modeling
                 }
                 return result;
             }
-            catch (Exception error) when (token.IsCancellationRequested == false)
+            catch (Exception error) when (IsCancellation(error, token) == false)
             {
                 await WriteDiagnosticAsync(directory, "Failure.txt", error.ToString()).ConfigureAwait(false);
                 throw new ModelingException(directory, error);
             }
+        }
+
+        private static bool IsCancellation(Exception error, CancellationToken token)
+        {
+            if (token.IsCancellationRequested == false)
+            {
+                return false;
+            }
+            return error is OperationCanceledException;
         }
 
         private static async Task<ModelingDraft> RenderModelAsync(string staging, ModelingScene scene, string operations, ModelingScene library, ModelingInput input, CancellationToken token)

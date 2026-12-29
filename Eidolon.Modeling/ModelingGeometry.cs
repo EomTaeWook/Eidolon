@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
 
@@ -122,7 +123,7 @@ namespace Eidolon.Modeling
         public static JsonObject Mirror(JsonObject source)
         {
             JsonObject part = ReflectCoordinates(source);
-            if (part["shape"]?.GetValue<string>() is not ("loft" or "ellipsoid" or "skin"))
+            if (KeepsMirroredOrder(part) == false)
             {
                 return part;
             }
@@ -134,6 +135,29 @@ namespace Eidolon.Modeling
             }
             part["mirrored"] = true;
             return part;
+        }
+
+        public static void ContinueMirroring(JsonObject replacement, JsonObject previous)
+        {
+            // Codex copies the listed coordinates to edit a mirrored part and never writes the field itself.
+            if (previous["mirrored"] == null)
+            {
+                return;
+            }
+            if (KeepsMirroredOrder(replacement) == false)
+            {
+                return;
+            }
+            if (replacement["shape"].GetValue<string>() != previous["shape"].GetValue<string>())
+            {
+                return;
+            }
+            replacement["mirrored"] = previous["mirrored"].DeepClone();
+        }
+
+        private static bool KeepsMirroredOrder(JsonObject part)
+        {
+            return part["shape"]?.GetValue<string>() is "loft" or "ellipsoid" or "skin";
         }
 
         private static JsonObject ReflectCoordinates(JsonObject source)
@@ -706,9 +730,69 @@ namespace Eidolon.Modeling
                     }
                     faces[offset + corner] = index;
                 }
+                EnsureUsableFace(vertices, faces, offset);
                 AddTriangles(vertices, indices, faces[offset], faces[offset + 1], faces[offset + 2], faces[offset + 3]);
             }
             return (vertices, indices.ToArray(), faces);
+        }
+
+        private static void EnsureUsableFace(Vector3[] vertices, int[] faces, int offset)
+        {
+            int cornerCount = 4;
+            if (faces[offset + 3] < 0)
+            {
+                cornerCount = 3;
+            }
+            string faceName = "Mesh face " + (offset / 4).ToString(CultureInfo.InvariantCulture);
+            for (int corner = 1; corner < cornerCount; corner++)
+            {
+                for (int previous = 0; previous < corner; previous++)
+                {
+                    if (vertices[faces[offset + corner]] == vertices[faces[offset + previous]])
+                    {
+                        throw new InvalidDataException(faceName + " repeats a corner.");
+                    }
+                }
+            }
+            if (cornerCount == 3)
+            {
+                return;
+            }
+            Vector3 first = vertices[faces[offset]];
+            Vector3 second = vertices[faces[offset + 1]];
+            Vector3 third = vertices[faces[offset + 2]];
+            Vector3 fourth = vertices[faces[offset + 3]];
+            if (CanSplit(first, second, third, fourth) == true)
+            {
+                return;
+            }
+            // A strongly bent face folds in every corner order. A crossed face becomes usable once two corners change places.
+            bool isCrossed = CanSplit(first, second, fourth, third);
+            if (isCrossed == false)
+            {
+                isCrossed = CanSplit(first, third, second, fourth);
+            }
+            if (isCrossed == true)
+            {
+                throw new InvalidDataException(faceName + " crosses itself. List its corners in order around the outline.");
+            }
+        }
+
+        private static bool CanSplit(Vector3 first, Vector3 second, Vector3 third, Vector3 fourth)
+        {
+            if (HasMatchingSides(first, second, third, fourth) == true)
+            {
+                return true;
+            }
+            return HasMatchingSides(second, third, fourth, first);
+        }
+
+        private static bool HasMatchingSides(Vector3 first, Vector3 second, Vector3 third, Vector3 fourth)
+        {
+            Vector3 diagonal = third - first;
+            Vector3 firstNormal = Vector3.Cross(second - first, diagonal);
+            Vector3 secondNormal = Vector3.Cross(diagonal, fourth - first);
+            return Vector3.Dot(firstNormal, secondNormal) > 0;
         }
 
         private static void AddTriangles(Vector3[] vertices, List<int> indices, int first, int second, int third, int fourth)
@@ -718,10 +802,7 @@ namespace Eidolon.Modeling
                 indices.AddRange(new[] { first, second, third });
                 return;
             }
-            Vector3 diagonal = vertices[third] - vertices[first];
-            Vector3 firstNormal = Vector3.Cross(vertices[second] - vertices[first], diagonal);
-            Vector3 secondNormal = Vector3.Cross(diagonal, vertices[fourth] - vertices[first]);
-            if (Vector3.Dot(firstNormal, secondNormal) > 0)
+            if (HasMatchingSides(vertices[first], vertices[second], vertices[third], vertices[fourth]) == true)
             {
                 indices.AddRange(new[] { first, second, third, first, third, fourth });
                 return;

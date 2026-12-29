@@ -15,6 +15,8 @@ Keep the plan short
 Command format
 - put creates or entirely replaces a named part. Keep stable, unique names of at most 96 characters. Supply the complete geometry on replacement.
   {"op":"put","name":"panel","part":{"shape":"ellipsoid","center":[0,0.8,0],"rotation":[0,0,0],"size":[0.7,1,0.55],"segments":32,"color":[0.8,0.45,0.2]}}
+- material changes the color of one existing part and keeps its geometry. Use it instead of put when only the color changes.
+  {"op":"material","name":"panel","color":[0.2,0.4,0.7]}
 - remove deletes one existing part.
   {"op":"remove","name":"existing_part"}
 - mirror reflects one part of the active scene across the X=0 plane and saves it under name, replacing a part that already has that name. Shape, color and segments are kept. The source must already exist when the command runs. The result is an independent part and does not follow later changes to the source. The inventory marks such a part with mirrored. Its listed coordinates already describe the reflected side, so read them as they are and never write that field.

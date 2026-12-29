@@ -41,6 +41,9 @@ namespace Eidolon.App.ViewModels
         private string _instructions = string.Empty;
         private string _feedback = string.Empty;
         private ModelingVersionItem _feedbackTarget;
+        private ModelingVersionItem _optionsVersion;
+        private ModelingInput _draftFeedbackInput;
+        private string _draftFeedback = string.Empty;
         private decimal? _maximumTriangleCount = 0m;
         private ModelingAgent _selectedModelingAgent = ModelingAgent.Codex;
         private int _selectedFaceTypeIndex;
@@ -116,9 +119,7 @@ namespace Eidolon.App.ViewModels
                     // Other versions can be compared while writing feedback. Keep the options chosen for that feedback.
                     return;
                 }
-                SelectedFaceTypeIndex = (int)value.Result.FaceType;
-                SelectedReviewRounds = value.Result.MaximumReviewRounds;
-                MaximumTriangleCount = value.Result.MaximumTriangleCount;
+                LoadVersionOptions(value);
             }
         }
 
@@ -948,6 +949,7 @@ namespace Eidolon.App.ViewModels
             {
                 if (Set(ref _maximumTriangleCount, value) == true)
                 {
+                    MarkOptionsChanged();
                     RefreshCommands();
                 }
             }
@@ -965,7 +967,10 @@ namespace Eidolon.App.ViewModels
                 {
                     return;
                 }
-                Set(ref _selectedFaceTypeIndex, value);
+                if (Set(ref _selectedFaceTypeIndex, value) == true)
+                {
+                    MarkOptionsChanged();
+                }
             }
         }
 
@@ -985,7 +990,10 @@ namespace Eidolon.App.ViewModels
                 {
                     return;
                 }
-                Set(ref _selectedReviewRounds, value);
+                if (Set(ref _selectedReviewRounds, value) == true)
+                {
+                    MarkOptionsChanged();
+                }
             }
         }
 
@@ -1047,11 +1055,13 @@ namespace Eidolon.App.ViewModels
                 if (string.IsNullOrWhiteSpace(value) == true)
                 {
                     _feedbackTarget = null;
+                    LoadSelectedVersionOptions();
                 }
                 else if (_feedbackTarget == null)
                 {
                     // A model that finishes while the user is writing must not receive this feedback.
                     _feedbackTarget = _selectedVersion;
+                    LoadSelectedVersionOptions();
                 }
                 RefreshCommands();
             }
@@ -1229,6 +1239,10 @@ namespace Eidolon.App.ViewModels
                     return false;
                 }
                 if (_feedbackTarget == null)
+                {
+                    return false;
+                }
+                if (_draftFeedbackInput != null)
                 {
                     return false;
                 }
@@ -1807,20 +1821,83 @@ namespace Eidolon.App.ViewModels
                 return Task.CompletedTask;
             }
             ModelingResult target = _feedbackTarget.Result;
-            string sourceProjectPath = target.ProjectPath;
-            if (target.IsPreview == true)
-            {
-                // The queued edit starts after the running request publishes this draft.
-                sourceProjectPath = Path.Combine(target.DirectoryPath, "Draft", "Model" + ModelingService.ProjectExtension);
-            }
-            // The engine reuses the reference images and earlier requests recorded with the source result.
-            EnqueueModelingInput(CreateInput(sourceProjectPath, string.Empty, Feedback.Trim(), Array.Empty<ModelingReference>(), true), false);
-            Feedback = string.Empty;
             if (target.IsPreview == false)
             {
+                // The engine reuses the reference images and earlier requests recorded with the source result.
+                EnqueueModelingInput(CreateInput(target.ProjectPath, string.Empty, Feedback.Trim(), Array.Empty<ModelingReference>(), true), false);
+                Feedback = string.Empty;
                 return Task.CompletedTask;
             }
+            // Queue the edit once this draft is saved. The text stays in the box in case saving fails.
+            string sourceProjectPath = Path.Combine(target.DirectoryPath, "Draft", "Model" + ModelingService.ProjectExtension);
+            _draftFeedbackInput = CreateInput(sourceProjectPath, string.Empty, Feedback.Trim(), Array.Empty<ModelingReference>(), true);
+            _draftFeedback = Feedback;
+            RefreshCommands();
             return FinishReviewAsync();
+        }
+
+        private void QueueDraftFeedback()
+        {
+            if (_draftFeedbackInput == null)
+            {
+                return;
+            }
+            try
+            {
+                EnqueueModelingInput(_draftFeedbackInput, false);
+            }
+            catch (Exception error)
+            {
+                // The draft itself is saved. The text stays in the box and now points to that saved version.
+                OnCommandError(error);
+                return;
+            }
+            if (Feedback == _draftFeedback)
+            {
+                Feedback = string.Empty;
+            }
+        }
+
+        private void MarkOptionsChanged()
+        {
+            _optionsVersion = _feedbackTarget;
+            if (_optionsVersion == null)
+            {
+                _optionsVersion = _selectedVersion;
+            }
+        }
+
+        private void LoadSelectedVersionOptions()
+        {
+            if (_selectedVersion == null)
+            {
+                return;
+            }
+            if (_optionsVersion == _selectedVersion)
+            {
+                return;
+            }
+            LoadVersionOptions(_selectedVersion);
+        }
+
+        private void LoadVersionOptions(ModelingVersionItem version)
+        {
+            SelectedFaceTypeIndex = (int)version.Result.FaceType;
+            SelectedReviewRounds = version.Result.MaximumReviewRounds;
+            MaximumTriangleCount = version.Result.MaximumTriangleCount;
+            _optionsVersion = version;
+        }
+
+        private void ContinueVersion(ModelingVersionItem previous, ModelingVersionItem next)
+        {
+            if (_feedbackTarget == previous)
+            {
+                _feedbackTarget = next;
+            }
+            if (_optionsVersion == previous)
+            {
+                _optionsVersion = next;
+            }
         }
 
         private Task FinishReviewAsync()
@@ -2079,8 +2156,8 @@ namespace Eidolon.App.ViewModels
             });
             try
             {
+                // A returned result is already recorded as completed, so a cancel request that arrives now is too late.
                 ModelingResult result = await _modelingService.ModelAsync(input, modelingProgress, _reviewStopCancellationTokenSource.Token, cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
                 if (Session.IsClosing == true)
                 {
                     return;
@@ -2089,10 +2166,7 @@ namespace Eidolon.App.ViewModels
                 Versions.Insert(0, version);
                 if (_previewVersion != null)
                 {
-                    if (_feedbackTarget == _previewVersion)
-                    {
-                        _feedbackTarget = version;
-                    }
+                    ContinueVersion(_previewVersion, version);
                 }
                 ShowVersion(version);
                 if (result.ReviewIncomplete == true)
@@ -2109,6 +2183,7 @@ namespace Eidolon.App.ViewModels
                 }
                 Session.Indeterminate = false;
                 Session.Percent = 100;
+                QueueDraftFeedback();
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == true)
             {
@@ -2133,6 +2208,8 @@ namespace Eidolon.App.ViewModels
                 _activeInput = null;
                 _activeRequest = null;
                 _reviewStopCancellationTokenSource = null;
+                _draftFeedbackInput = null;
+                _draftFeedback = string.Empty;
                 RemovePreview(previousVersion);
                 while (Versions.Count > MaximumVersionCount)
                 {
@@ -2166,10 +2243,7 @@ namespace Eidolon.App.ViewModels
                 ShowVersion(_previewVersion);
                 return;
             }
-            if (_feedbackTarget == previousPreview)
-            {
-                _feedbackTarget = _previewVersion;
-            }
+            ContinueVersion(previousPreview, _previewVersion);
             if (_selectedVersion == previousPreview)
             {
                 ShowVersion(_previewVersion);

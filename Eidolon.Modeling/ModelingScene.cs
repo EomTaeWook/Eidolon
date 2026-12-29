@@ -89,7 +89,18 @@ namespace Eidolon.Modeling
                             JsonObject part = command["part"].AsObject();
                             part.Remove("name");
                             part["name"] = name;
+                            if (_parts.TryGetValue(name, out JsonObject replaced) == true)
+                            {
+                                ModelingGeometry.ContinueMirroring(part, replaced);
+                            }
                             _parts[name] = part;
+                            break;
+                        case "material":
+                            if (_parts.TryGetValue(name, out JsonObject recolored) == false)
+                            {
+                                throw new InvalidDataException("The part does not exist: " + name);
+                            }
+                            recolored["color"] = command["color"].DeepClone();
                             break;
                         case "mirror":
                             string mirrorSource = ReadName(command, "source");
