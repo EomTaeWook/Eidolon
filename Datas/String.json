@@ -7888,5 +7888,185 @@
     "Name": "EidolonText844",
     "Kor": "\uC124\uC815 \uD30C\uC77C\uC758 \uB3D9\uC2DC \uC791\uC5C5 \uC218\uAC00 \uD5C8\uC6A9 \uBC94\uC704\uB97C \uBC97\uC5B4\uB0AC\uC2B5\uB2C8\uB2E4.",
     "Eng": "The number of concurrent jobs in the settings file is outside the allowed range."
+  },
+  {
+    "Id": 3924,
+    "Name": "EidolonText845",
+    "Kor": "\uACB0\uACFC \uC720\uD615 \uD544\uD130",
+    "Eng": "Filter by result type"
+  },
+  {
+    "Id": 3925,
+    "Name": "EidolonText846",
+    "Kor": "\uAC24\uB7EC\uB9AC\uC640 \uBBF8\uB9AC\uBCF4\uAE30 \uB108\uBE44 \uC870\uC808",
+    "Eng": "Resize gallery and preview"
+  },
+  {
+    "Id": 3926,
+    "Name": "EidolonText847",
+    "Kor": "\uB2E4\uBA74\uB3C4 \uB300\uC0C1 \uC124\uBA85 (\uC120\uD0DD)",
+    "Eng": "Subject description (optional)"
+  },
+  {
+    "Id": 3927,
+    "Name": "EidolonText848",
+    "Kor": "\uC774\uC5B4 \uD559\uC2B5\uD560 LoRA",
+    "Eng": "LoRA to resume training from"
+  },
+  {
+    "Id": 3928,
+    "Name": "EidolonText849",
+    "Kor": "\uC791\uC5C5 \uC624\uB958",
+    "Eng": "Job error"
+  },
+  {
+    "Id": 3929,
+    "Name": "EidolonText850",
+    "Kor": "\uBA74 \uC885\uB958",
+    "Eng": "Face type"
+  },
+  {
+    "Id": 3930,
+    "Name": "EidolonText851",
+    "Kor": "\uC0BC\uAC01\uD615",
+    "Eng": "Triangles"
+  },
+  {
+    "Id": 3931,
+    "Name": "EidolonText852",
+    "Kor": "\uCFFC\uB4DC(\uC0AC\uAC01\uD615)",
+    "Eng": "Quads"
+  },
+  {
+    "Id": 3932,
+    "Name": "EidolonText853",
+    "Kor": "\uCFFC\uB4DC\uB97C \uC120\uD0DD\uD558\uBA74 \uC0AC\uAC01\uD615 \uBA74\uC744 \uB2F4\uC740 OBJ\uB97C \uD568\uAED8 \uB9CC\uB4ED\uB2C8\uB2E4. GLB\uB294 \uD615\uC2DD\uC5D0 \uB530\uB77C \uD56D\uC0C1 \uC0BC\uAC01\uD615\uC73C\uB85C \uC800\uC7A5\uD569\uB2C8\uB2E4.",
+    "Eng": "Choosing quads also creates an OBJ with four-sided faces. GLB files always contain triangles."
+  },
+  {
+    "Id": 3933,
+    "Name": "EidolonText854",
+    "Kor": "\uC790\uB3D9 \uAC80\uD1A0",
+    "Eng": "Automatic review"
+  },
+  {
+    "Id": 3934,
+    "Name": "EidolonText855",
+    "Kor": "\uD558\uC9C0 \uC54A\uC74C (\uAC00\uC7A5 \uBE60\uB984)",
+    "Eng": "Off (fastest)"
+  },
+  {
+    "Id": 3935,
+    "Name": "EidolonText856",
+    "Kor": "\uCD5C\uB300 1\uBC88 \uC218\uC815",
+    "Eng": "Up to 1 revision"
+  },
+  {
+    "Id": 3936,
+    "Name": "EidolonText857",
+    "Kor": "\uCD5C\uB300 2\uBC88 \uC218\uC815",
+    "Eng": "Up to 2 revisions"
+  },
+  {
+    "Id": 3937,
+    "Name": "EidolonText858",
+    "Kor": "\uC2E4\uD589 \uBAA8\uB378\uC774 GPT-6.3 Astra\uC77C \uB54C\uB9CC \uC801\uC6A9\uD569\uB2C8\uB2E4. \uAC80\uD1A0\uD558\uB294 \uB3D9\uC548 \uCD08\uC548\uC744 \uBA3C\uC800 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+    "Eng": "Applies only when the model is GPT-6.3 Astra. You can view the draft while the review runs."
+  },
+  {
+    "Id": 3938,
+    "Name": "EidolonText859",
+    "Kor": "OBJ \uD30C\uC77C \uC800\uC7A5 (\uCFFC\uB4DC)",
+    "Eng": "Save OBJ file (quads)"
+  },
+  {
+    "Id": 3939,
+    "Name": "EidolonText860",
+    "Kor": "\uCFFC\uB4DC {0}\uAC1C, \uC0BC\uAC01\uD615 {1}\uAC1C (GLB\uB294 \uC0BC\uAC01\uD615 {2}\uAC1C)",
+    "Eng": "{0} quads, {1} triangles ({2} triangles in GLB)"
+  },
+  {
+    "Id": 3940,
+    "Name": "EidolonText861",
+    "Kor": "\uACB0\uACFC \uBC84\uC804",
+    "Eng": "Result version"
+  },
+  {
+    "Id": 3941,
+    "Name": "EidolonText862",
+    "Kor": "\uC774 \uACB0\uACFC\uC5D0\uC11C \uACE0\uCE60 \uC810",
+    "Eng": "What to improve in this result"
+  },
+  {
+    "Id": 3942,
+    "Name": "EidolonText863",
+    "Kor": "\uC608: \uAF2C\uB9AC\uB97C \uB354 \uAD75\uAC8C \uD558\uACE0 \uB208 \uC0AC\uC774\uB97C \uC881\uD600 \uC8FC\uC138\uC694.",
+    "Eng": "Example: Make the tail thicker and move the eyes closer together."
+  },
+  {
+    "Id": 3943,
+    "Name": "EidolonText864",
+    "Kor": "\uD53C\uB4DC\uBC31 \uBC18\uC601",
+    "Eng": "Apply feedback"
+  },
+  {
+    "Id": 3944,
+    "Name": "EidolonText865",
+    "Kor": "\uCD08\uC548\uC785\uB2C8\uB2E4. \uC790\uB3D9 \uAC80\uD1A0\uAC00 \uB05D\uB098\uBA74 \uCD5C\uC885 \uACB0\uACFC\uB85C \uBC14\uB01D\uB2C8\uB2E4. \uC9C0\uAE08 \uD53C\uB4DC\uBC31\uC744 \uBC18\uC601\uD558\uBA74 \uAC80\uD1A0\uB97C \uB9C8\uCE58\uACE0 \uC774 \uCD08\uC548\uBD80\uD130 \uACE0\uCE69\uB2C8\uB2E4.",
+    "Eng": "This is a draft. It is replaced by the final result when the review ends. Applying feedback now ends the review and edits this draft."
+  },
+  {
+    "Id": 3945,
+    "Name": "EidolonText866",
+    "Kor": "\uAC80\uD1A0 \uB9C8\uCE58\uACE0 \uC774 \uACB0\uACFC \uC0AC\uC6A9",
+    "Eng": "End review and use this result"
+  },
+  {
+    "Id": 3946,
+    "Name": "EidolonText867",
+    "Kor": "\uC790\uB3D9 \uAC80\uD1A0\uB97C \uB9C8\uCE58\uACE0 \uD604\uC7AC \uACB0\uACFC\uB97C \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The automatic review was ended and the current result was saved."
+  },
+  {
+    "Id": 3947,
+    "Name": "EidolonText868",
+    "Kor": "\uBC84\uC804 {0} \u00B7 {1} \u00B7 {2}",
+    "Eng": "Version {0} \u00B7 {1} \u00B7 {2}"
+  },
+  {
+    "Id": 3948,
+    "Name": "EidolonText869",
+    "Kor": "\uCD08\uC548 \u00B7 \uC790\uB3D9 \uAC80\uD1A0 \uC911 \u00B7 {0}",
+    "Eng": "Draft \u00B7 review in progress \u00B7 {0}"
+  },
+  {
+    "Id": 3949,
+    "Name": "EidolonText870",
+    "Kor": "\uC774\uBBF8\uC9C0\uB85C \uB9CC\uB4E0 \uBAA8\uB378",
+    "Eng": "Model created from images"
+  },
+  {
+    "Id": 3950,
+    "Name": "EidolonText871",
+    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uACB0\uACFC \uD3F4\uB354\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC774 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The OBJ was saved without colors because the material file (.mtl) is missing from the result folder."
+  },
+  {
+    "Id": 3951,
+    "Name": "EidolonText872",
+    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uC120\uD0DD\uD55C \uC704\uCE58\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC744 \uD568\uAED8 \uC800\uC7A5\uD560 \uC218 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uBE60\uC84C\uC2B5\uB2C8\uB2E4. \uC774 \uCEF4\uD4E8\uD130\uC758 \uD3F4\uB354\uB97C \uC120\uD0DD\uD574 \uB2E4\uC2DC \uC800\uC7A5\uD558\uC138\uC694.",
+    "Eng": "The OBJ was saved without colors because the material file (.mtl) cannot be placed at the selected location. Save it again to a folder on this computer."
+  },
+  {
+    "Id": 3952,
+    "Name": "EidolonText873",
+    "Kor": "\uD53C\uB4DC\uBC31 \uB300\uC0C1: {0}",
+    "Eng": "Feedback applies to: {0}"
+  },
+  {
+    "Id": 3953,
+    "Name": "EidolonText874",
+    "Kor": "\uACE0\uCE58\uB358 \uCD08\uC548\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB0B4\uC6A9\uC744 \uC774\uC5B4 \uC4F0\uBA74 \uC9C0\uAE08 \uBCF4\uB294 \uBC84\uC804\uC774 \uD53C\uB4DC\uBC31 \uB300\uC0C1\uC774 \uB429\uB2C8\uB2E4.",
+    "Eng": "The draft you were writing about was not saved. Continue writing to apply the feedback to the version shown now."
   }
 ]

@@ -16,7 +16,7 @@ namespace Eidolon.Modeling
 
         public static ModelingScene Read(JsonElement document)
         {
-            if (document.GetProperty("version").GetInt32() != 1)
+            if (document.GetProperty("version").GetInt32() is not (1 or 2))
             {
                 throw new InvalidDataException("Unsupported modeling project version.");
             }
@@ -41,7 +41,28 @@ namespace Eidolon.Modeling
             {
                 parts.Add(part.DeepClone());
             }
-            return new JsonObject { ["version"] = 1, ["parts"] = parts }.ToJsonString(options);
+            return new JsonObject { ["version"] = GetVersion(), ["parts"] = parts }.ToJsonString(options);
+        }
+
+        public int GetVersion()
+        {
+            // Projects without the newer geometry stay readable by earlier releases.
+            foreach (JsonObject part in _parts.Values)
+            {
+                if (part["shape"]?.GetValue<string>() == "skin")
+                {
+                    return 2;
+                }
+                if (part["faces"] != null)
+                {
+                    return 2;
+                }
+                if (part["mirrored"] != null)
+                {
+                    return 2;
+                }
+            }
+            return 1;
         }
 
         public List<ModelingMesh> ApplyAndBuild(string operations, ModelingScene library, int maximumTriangleCount, CancellationToken token)
@@ -69,6 +90,16 @@ namespace Eidolon.Modeling
                             part.Remove("name");
                             part["name"] = name;
                             _parts[name] = part;
+                            break;
+                        case "mirror":
+                            string mirrorSource = ReadName(command, "source");
+                            if (_parts.TryGetValue(mirrorSource, out JsonObject opposite) == false)
+                            {
+                                throw new InvalidDataException("The part to mirror does not exist: " + mirrorSource);
+                            }
+                            JsonObject mirrored = ModelingGeometry.Mirror(opposite);
+                            mirrored["name"] = name;
+                            _parts[name] = mirrored;
                             break;
                         case "remove":
                             if (_parts.Remove(name) == false)

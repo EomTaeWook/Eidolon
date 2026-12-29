@@ -19,7 +19,7 @@
                 <views:TransparencyBackground />
                 <Image Source="{Binding ReferenceThumbnail}" Stretch="Uniform" ToolTip.Tip="{Binding ReferenceName}" />
               </Grid>
-              <Button Command="{Binding PickReferenceCommand}" Classes="primary" HorizontalAlignment="Center" VerticalAlignment="Center" MinHeight="40" IsVisible="{Binding !HasReference}">
+              <Button Command="{Binding PickReferenceCommand}" Classes="primary" HorizontalAlignment="Center" VerticalAlignment="Center" MinHeight="40" IsVisible="{Binding !HasReference}" AutomationProperties.Name="{DynamicResource EidolonText792}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Data="{StaticResource EidolonIconImage}" Width="16" Height="16" Stretch="Uniform" Stroke="{ReflectionBinding $parent[Button].Foreground}" StrokeThickness="1.5" />
                   <TextBlock Text="{DynamicResource EidolonText792}" VerticalAlignment="Center" />
@@ -39,7 +39,7 @@
               <TextBlock Text="{Binding Preview.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Preview.Title}" />
               <TextBlock Grid.Column="1" Text="{Binding CollectionStateCaption}" Classes="muted" FontSize="12" />
             </Grid>
-            <ListBox ItemsSource="{Binding Preview.Frames}" SelectedItem="{Binding Preview.SelectedFrame, Mode=TwoWay}" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox ItemsSource="{Binding Preview.Frames}" SelectedItem="{Binding Preview.SelectedFrame, Mode=TwoWay}" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource EidolonText606}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="Padding" Value="4" />
@@ -61,7 +61,7 @@
                       </Grid>
                     </Border>
                     <TextBlock Text="{Binding Caption}" FontSize="12" TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Caption}" />
-                    <TextBlock Text="{Binding StateCaption}" Classes="muted" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ErrorCaption}" />
+                    <TextBlock Text="{Binding StateCaption}" Classes="muted" FontSize="12" TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ErrorCaption}" TextWrapping="NoWrap" />
                   </StackPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -91,19 +91,19 @@
           <TextBlock Text="{DynamicResource EidolonText606}" FontSize="13" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
           <StackPanel Spacing="8">
             <Border Height="1" Background="{DynamicResource BorderBrush}" />
-            <ToggleButton x:Name="OptionsToggle" Classes="disclosure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <ToggleButton x:Name="OptionsToggle" Classes="disclosure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{DynamicResource EidolonText645}">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{DynamicResource EidolonText645}" FontSize="12" VerticalAlignment="Center" />
-                <Path Grid.Column="1" Data="M 2 4 L 7 9 L 12 4" Width="12" Height="8" Stretch="Uniform" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5" Margin="12,0,0,0" />
+                <TextBlock Text="{DynamicResource EidolonText645}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Path Grid.Column="1" Data="M 2 4 L 7 9 L 12 4" Width="12" Height="8" Stretch="Uniform" Stroke="{ReflectionBinding $parent[ToggleButton].Foreground}" StrokeThickness="1.5" Margin="12,0,0,0" />
               </Grid>
             </ToggleButton>
             <StackPanel Spacing="10" IsVisible="{Binding #OptionsToggle.IsChecked}">
               <CheckBox Content="{DynamicResource EidolonText308}" IsChecked="{Binding RemoveBackground, Mode=TwoWay}" FontSize="12" />
               <CheckBox Content="{DynamicResource EidolonText614}" IsChecked="{Binding PixelArt, Mode=TwoWay}" FontSize="12" />
               <TextBlock Text="{DynamicResource EidolonText615}" FontSize="12" />
-              <NumericUpDown Value="{Binding FrameSize, Mode=TwoWay}" Minimum="16" Maximum="2048" FormatString="0" />
+              <NumericUpDown Value="{Binding FrameSize, Mode=TwoWay}" Minimum="16" Maximum="2048" FormatString="0" AutomationProperties.Name="{DynamicResource EidolonText615}" />
               <TextBlock Text="{DynamicResource EidolonText616}" FontSize="12" />
-              <NumericUpDown Value="{Binding Columns, Mode=TwoWay}" Minimum="1" Maximum="4" FormatString="0" />
+              <NumericUpDown Value="{Binding Columns, Mode=TwoWay}" Minimum="1" Maximum="4" FormatString="0" AutomationProperties.Name="{DynamicResource EidolonText616}" />
             </StackPanel>
           </StackPanel>
           <TextBlock Text="{DynamicResource EidolonText629}" Classes="muted" FontSize="12" />
@@ -113,7 +113,7 @@
             <TextBlock Text="{Binding Preview.SeedCaption}" Classes="muted" FontSize="12" IsVisible="{Binding Preview.HasSeed}" />
             <StackPanel Spacing="4" IsEnabled="{Binding Preview.CanEditSelection}">
               <TextBlock Text="{DynamicResource EidolonText628}" FontSize="12" />
-              <TextBox Text="{Binding Preview.SelectedFrame.Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="130" />
+              <TextBox Text="{Binding Preview.SelectedFrame.Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="130" AutomationProperties.Name="{DynamicResource EidolonText628}" />
             </StackPanel>
             <Button Content="{DynamicResource EidolonText656}" Command="{Binding DeleteCollectionCommand}" Classes="danger" HorizontalAlignment="Left" />
           </StackPanel>
@@ -121,7 +121,7 @@
             <ItemsControl ItemsSource="{Binding Collections}" Margin="0,6,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AssetCollectionChoice">
-                  <Button Command="{ReflectionBinding $parent[UserControl].DataContext.OpenResumeCollectionCommand}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,4">
+                  <Button Command="{ReflectionBinding $parent[UserControl].DataContext.OpenResumeCollectionCommand}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,4" AutomationProperties.Name="{Binding Caption}">
                     <StackPanel Spacing="4">
                       <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Caption}" />
                       <TextBlock Text="{Binding StateCaption}" Classes="muted" FontSize="12" />
@@ -137,8 +137,8 @@
     <Border Grid.Row="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="16,12" Classes="card" CornerRadius="12">
       <StackPanel Spacing="8">
         <StackPanel Spacing="8" IsEnabled="{Binding Session.CanEditGenerationInputs}">
-          <TextBlock Text="{DynamicResource EidolonText112}" Classes="label" />
-          <TextBox Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="{DynamicResource EidolonText641}" Height="80" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          <TextBlock Text="{DynamicResource EidolonText847}" Classes="label" />
+          <TextBox Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="{DynamicResource EidolonText641}" Height="80" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource EidolonText847}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <Button Content="{DynamicResource EidolonText631}" Command="{Binding CancelCommand}" IsVisible="{Binding IsDisplayedCollectionRunning}" HorizontalAlignment="Right" VerticalAlignment="Center" />

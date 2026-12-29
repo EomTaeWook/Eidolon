@@ -14,13 +14,13 @@
         </Grid>
         <TextBlock Text="{DynamicResource EidolonText124}" Classes="muted" FontSize="12" />
         <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanOpenModelDirectories}">
-          <Button Classes="folderAction" Command="{Binding OpenModelDirectoryCommand}" ToolTip.Tip="{Binding ModelDirectory}">
+          <Button Classes="folderAction" Command="{Binding OpenModelDirectoryCommand}" ToolTip.Tip="{Binding ModelDirectory}" AutomationProperties.Name="{DynamicResource EidolonText571}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <Path Data="{StaticResource EidolonIconFolder}" Width="15" Height="15" Stretch="Uniform" Stroke="{ReflectionBinding $parent[Button].Foreground}" StrokeThickness="1.7" />
               <TextBlock Text="{DynamicResource EidolonText571}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="folderAction" Command="{Binding OpenLoraDirectoryCommand}" ToolTip.Tip="{Binding LoraDirectory}">
+          <Button Classes="folderAction" Command="{Binding OpenLoraDirectoryCommand}" ToolTip.Tip="{Binding LoraDirectory}" AutomationProperties.Name="{DynamicResource EidolonText572}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <Path Data="{StaticResource EidolonIconFolder}" Width="15" Height="15" Stretch="Uniform" Stroke="{ReflectionBinding $parent[Button].Foreground}" StrokeThickness="1.7" />
               <TextBlock Text="{DynamicResource EidolonText572}" VerticalAlignment="Center" />
@@ -42,7 +42,7 @@
             </Border>
           </Grid>
           <TextBlock Text="{DynamicResource EidolonText418}" Classes="muted" FontSize="13" IsVisible="{Binding !HasLibrary}" />
-          <ListBox Classes="assetLibrary" ItemsSource="{Binding Library}" SelectedItem="{Binding SelectedAsset, Mode=TwoWay}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasLibrary}" MaxHeight="260" VerticalAlignment="Top" ScrollViewer.AllowAutoHide="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox Classes="assetLibrary" ItemsSource="{Binding Library}" SelectedItem="{Binding SelectedAsset, Mode=TwoWay}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasLibrary}" MaxHeight="260" VerticalAlignment="Top" ScrollViewer.AllowAutoHide="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource EidolonText411}">
             <ListBox.ItemContainerTheme>
               <ControlTheme TargetType="ListBoxItem">
                 <Setter Property="Padding" Value="10,7" />
@@ -106,7 +106,7 @@
               <TextBlock Text="{DynamicResource EidolonText414}" Foreground="{DynamicResource AccentBrush}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding NeedsAssetClassification}" />
               <StackPanel Spacing="6" IsEnabled="{Binding Session.IsIdle}">
                 <TextBlock Text="{DynamicResource EidolonText129}" Classes="label" />
-                <ComboBox ItemsSource="{Binding AvailableFamilies}" SelectedItem="{Binding SelectedFamily, Mode=TwoWay}">
+                <ComboBox ItemsSource="{Binding AvailableFamilies}" SelectedItem="{Binding SelectedFamily, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource EidolonText129}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:FamilyChoice">
                       <TextBlock Text="{Binding Label}" FontSize="13" />
@@ -116,7 +116,7 @@
                 <TextBlock Text="{DynamicResource EidolonText413}" Classes="muted" FontSize="12" />
                 <StackPanel Spacing="6" IsVisible="{Binding IsSelectedAssetLora}">
                   <TextBlock Text="{DynamicResource EidolonText130}" Classes="label" />
-                  <TextBox Text="{Binding AssetTrigger, Mode=TwoWay}" PlaceholderText="{DynamicResource EidolonText131}" FontSize="13" />
+                  <TextBox Text="{Binding AssetTrigger, Mode=TwoWay}" PlaceholderText="{DynamicResource EidolonText131}" FontSize="13" AutomationProperties.Name="{DynamicResource EidolonText130}" />
                   <TextBlock Text="{DynamicResource EidolonText132}" Classes="muted" FontSize="12" />
                 </StackPanel>
                 <Button Content="{DynamicResource EidolonText134}" Command="{Binding UpdateAssetCommand}" Classes="primary" HorizontalAlignment="Left" />

@@ -57,8 +57,8 @@ namespace Eidolon.App.Mcp
         {
             return new[]
             {
-                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. Project edits and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to two revisions and five Codex calls in total. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true, request_id and work_id for acceptance only. Use request_id for the result and work_id to cancel. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
-                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path and triangle_count, plus project_path for results from the built-in engine. If review_incomplete is true, render review stopped early and the last accepted model was saved. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
+                new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. To improve a finished result from feedback, pass its request_id as feedback_request_id and put the feedback in instructions; the project, reference images, earlier feedback and options of that result are reused, and the result itself is preserved as an earlier version. Project edits, feedback and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Set face_type to quad to also export an OBJ with four-corner faces; GLB always contains triangles. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to review_rounds revisions, at most two, and five Codex calls in total. Set review_rounds to 0 for the fastest result. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true, request_id and work_id for acceptance only. Use request_id for the result and work_id to cancel. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
+                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path, triangle_count, face_type and revision, plus project_path for results from the built-in engine. Quad results add obj_path and material_path, with quad_count of face_count faces having four corners. If material_path is absent, the material file is missing and the OBJ has no colors. If review_incomplete is true, render review stopped early and the last accepted model was saved. If review_stopped is true, the user ended the review and kept the current model. To improve a completed result, call eidolon_model_3d with its request_id as feedback_request_id. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_status",
                     "Read Eidolon readiness, running work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. active_requests lists every running request in start order as work_id and title, and active_request is the title of the first of them. Each item adds its own status, progress_percent and indeterminate once it reports progress. waiting_requests lists waiting requests as work_id and title in start order; pending_requests lists the same requests as titles only. recent_requests lists up to 20 requests that ended since the app started, newest first, with state succeeded, cancelled or failed and an error for failures; waiting requests discarded before they started are listed as cancelled. Each work_id appears in only one of these lists. work_id is unique per request; image, view, training and 3D modeling tools return the same work_id on acceptance. Codex image requests run together up to codex_concurrent_jobs; all other work runs alone. While several requests run, the top-level status shows only their count and its progress is indeterminate. Poll after enqueueing any work. To cancel one running or waiting request pass its work_id to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard all waiting requests without stopping active work. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
                 {
@@ -1595,12 +1595,15 @@ namespace Eidolon.App.Mcp
                 ["type"] = "object",
                 ["properties"] = new JsonObject
                 {
-                    ["instructions"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16000, ["description"] = "Keep instructions focused on model contents, including geometry, materials, and the names and placement of any parts to copy. Eidolon automatically saves the modeling project, exports GLB and renders previews. Optional for image-only requests. Required with source_project_path or parts_project_path." },
+                    ["instructions"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16000, ["description"] = "Keep instructions focused on model contents, including geometry, materials, and the names and placement of any parts to copy. Eidolon automatically saves the modeling project, exports GLB and renders previews. Optional for image-only requests. Required with feedback_request_id, source_project_path or parts_project_path. With feedback_request_id, describe only what to change." },
                     ["reference_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096 },
                     ["views"] = new JsonObject { ["type"] = "object", ["properties"] = views, ["additionalProperties"] = false },
                     ["source_project_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096 },
+                    ["feedback_request_id"] = new JsonObject { ["type"] = "string", ["minLength"] = 32, ["maxLength"] = 36, ["description"] = "request_id of a completed built-in engine result to improve. Omitted face_type, maximum_triangle_count and review_rounds keep the values of that result. Omitted images reuse its reference images. Cannot be combined with source_project_path." },
                     ["parts_project_path"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 4096, ["description"] = "Absolute local .eidolon3d path to copy named parts from. May be used with source_project_path or on its own with instructions." },
-                    ["maximum_triangle_count"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 1000000, ["default"] = 0 }
+                    ["maximum_triangle_count"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 1000000, ["description"] = "Triangle ceiling for the whole model. 0 is automatic and the default for a new model." },
+                    ["face_type"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("triangle", "quad"), ["description"] = "triangle, the default for a new model, exports GLB only. quad also exports an OBJ and MTL with four-corner faces." },
+                    ["review_rounds"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = ModelingInput.ReviewRoundLimit, ["description"] = "Maximum automatic render review revisions with GPT-6.3 Astra. New models use 2 by default. 0 skips the review and finishes sooner. Other models have no review." }
                 },
                 ["additionalProperties"] = false
             };
@@ -1624,7 +1627,7 @@ namespace Eidolon.App.Mcp
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (KeyValuePair<string, JsonNode> argument in arguments)
                 {
-                    if (new string[] { "instructions", "reference_path", "views", "source_project_path", "parts_project_path", "maximum_triangle_count" }.Contains(argument.Key) == false)
+                    if (new string[] { "instructions", "reference_path", "views", "source_project_path", "feedback_request_id", "parts_project_path", "maximum_triangle_count", "face_type", "review_rounds" }.Contains(argument.Key) == false)
                     {
                         throw new ArgumentException("Unsupported modeling argument: " + argument.Key);
                     }
@@ -1649,6 +1652,26 @@ namespace Eidolon.App.Mcp
                 if (arguments["source_project_path"] != null)
                 {
                     sourceProjectPath = ReadModelingPath(arguments["source_project_path"]);
+                }
+                int maximumTriangleCount = 0;
+                ModelingFaceType faceType = ModelingFaceType.Triangle;
+                int maximumReviewRounds = ModelingInput.ReviewRoundLimit;
+                bool isFeedback = arguments["feedback_request_id"] != null;
+                if (isFeedback == true)
+                {
+                    if (sourceProjectPath.Length > 0)
+                    {
+                        throw new ArgumentException("Use feedback_request_id or source_project_path, not both.");
+                    }
+                    if (string.IsNullOrWhiteSpace(instructions) == true)
+                    {
+                        throw new ArgumentException("feedback_request_id requires instructions that describe what to change.");
+                    }
+                    ModelingResult feedbackTarget = await ReadFeedbackTargetAsync(ReadModelingRequestId(arguments["feedback_request_id"]), cancellationToken).ConfigureAwait(false);
+                    sourceProjectPath = feedbackTarget.ProjectPath;
+                    maximumTriangleCount = feedbackTarget.MaximumTriangleCount;
+                    faceType = feedbackTarget.FaceType;
+                    maximumReviewRounds = feedbackTarget.MaximumReviewRounds;
                 }
                 string partsProjectPath = string.Empty;
                 if (arguments["parts_project_path"] != null)
@@ -1687,15 +1710,22 @@ namespace Eidolon.App.Mcp
                         }
                     }
                 }
-                int maximumTriangleCount = 0;
                 if (arguments["maximum_triangle_count"] != null)
                 {
                     maximumTriangleCount = arguments["maximum_triangle_count"].GetValue<int>();
                 }
+                if (arguments["face_type"] != null)
+                {
+                    faceType = ReadModelingFaceType(arguments["face_type"]);
+                }
+                if (arguments["review_rounds"] != null)
+                {
+                    maximumReviewRounds = arguments["review_rounds"].GetValue<int>();
+                }
                 Task<(string RequestId, WorkRequest Request)> acceptance = await Dispatcher.UIThread.InvokeAsync<Task<(string RequestId, WorkRequest Request)>>(() =>
                 {
                     EnsureAvailable(cancellationToken);
-                    return _modeling.EnqueueAsync(instructions, references, sourceProjectPath, partsProjectPath, maximumTriangleCount, cancellationToken);
+                    return _modeling.EnqueueAsync(instructions, references, sourceProjectPath, partsProjectPath, maximumTriangleCount, faceType, maximumReviewRounds, isFeedback, cancellationToken);
                 });
                 (string requestId, WorkRequest request) = await acceptance.ConfigureAwait(false);
                 return new McpToolResult(new JsonObject { ["accepted"] = true, ["work_id"] = request.Id, ["request_id"] = requestId, ["result_tool"] = "eidolon_get_modeling_result", ["status_tool"] = "eidolon_get_status" });
@@ -1720,6 +1750,53 @@ namespace Eidolon.App.Mcp
             {
                 return new McpToolResult("The modeling request was not accepted. Check the local input files and native GPT readiness with eidolon_get_status.", true);
             }
+        }
+
+        private ModelingFaceType ReadModelingFaceType(JsonNode value)
+        {
+            switch (value.GetValue<string>())
+            {
+                case "triangle":
+                    return ModelingFaceType.Triangle;
+                case "quad":
+                    return ModelingFaceType.Quad;
+                default:
+                    throw new ArgumentException("face_type must be triangle or quad.");
+            }
+        }
+
+        private string ReadModelingRequestId(JsonNode value)
+        {
+            if (Guid.TryParse(value.GetValue<string>(), out Guid requestGuid) == false)
+            {
+                throw new ArgumentException("A modeling request_id must be a GUID.");
+            }
+            return requestGuid.ToString("N");
+        }
+
+        private async Task<ModelingResult> ReadFeedbackTargetAsync(string requestId, CancellationToken cancellationToken)
+        {
+            (string Directory, string State) context = await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                EnsureAvailable(cancellationToken);
+                return (Path.Combine(_session.DataDirectory, "Modeling"), _modeling.GetRequestState(requestId));
+            });
+            if (context.State != "unknown")
+            {
+                throw new ArgumentException("The request to improve is " + context.State + ". Only a completed result can receive feedback.");
+            }
+            string requestDirectory = Path.Combine(context.Directory, requestId);
+            EnsureModelingResultHasNoLinks(context.Directory, requestDirectory);
+            ModelingResult target = await _modeling.ReadResultAsync(requestDirectory, cancellationToken).ConfigureAwait(false);
+            if (target == null)
+            {
+                throw new ArgumentException("feedback_request_id does not identify a completed result.");
+            }
+            if (target.ProjectPath.Length == 0)
+            {
+                throw new ArgumentException("This result has no .eidolon3d project to improve.");
+            }
+            return target;
         }
 
         private string ReadModelingPath(JsonNode value)
@@ -1763,11 +1840,7 @@ namespace Eidolon.App.Mcp
                 {
                     throw new ArgumentException("request_id is required.");
                 }
-                if (Guid.TryParse(arguments["request_id"].GetValue<string>(), out Guid requestGuid) == false)
-                {
-                    throw new ArgumentException("request_id must be a GUID.");
-                }
-                string requestId = requestGuid.ToString("N");
+                string requestId = ReadModelingRequestId(arguments["request_id"]);
                 (string Directory, string State) context = await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     EnsureAvailable(cancellationToken);
@@ -1820,80 +1893,49 @@ namespace Eidolon.App.Mcp
             {
                 return ModelingRequestState(requestId, "unknown");
             }
-            string completionPath = Path.Combine(requestDirectory, "Control", "Draft.json");
-            EnsureModelingResultHasNoLinks(modelingDirectory, completionPath);
-            if (File.Exists(completionPath) == false)
+            ModelingResult completed;
+            try
             {
-                return ModelingRequestState(requestId, "unknown");
+                completed = await _modeling.ReadResultAsync(requestDirectory, cancellationToken).ConfigureAwait(false);
             }
-            await using FileStream completionStream = new FileStream(completionPath, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, true);
-            if (completionStream.Length < 1)
-            {
-                throw new InvalidDataException("Incomplete modeling completion marker.");
-            }
-            if (completionStream.Length > 65536)
-            {
-                throw new InvalidDataException("Invalid modeling completion marker size.");
-            }
-            using JsonDocument completion = await JsonDocument.ParseAsync(completionStream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (completion.RootElement.TryGetProperty("error", out JsonElement errorElement) == false)
-            {
-                throw new InvalidDataException("Missing modeling completion state.");
-            }
-            if (errorElement.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException("Invalid modeling completion state.");
-            }
-            if (string.IsNullOrEmpty(errorElement.GetString()) == false)
+            catch (ModelingException)
             {
                 return ModelingRequestState(requestId, "failed");
             }
-            if (completion.RootElement.TryGetProperty("triangleCount", out JsonElement triangleElement) == false)
+            if (completed == null)
             {
                 return ModelingRequestState(requestId, "unknown");
             }
-            if (triangleElement.TryGetInt32(out int triangleCount) == false)
+            string faceType = "triangle";
+            if (completed.FaceType == ModelingFaceType.Quad)
             {
-                throw new InvalidDataException("Invalid exported triangle count.");
+                faceType = "quad";
             }
-            ArgumentOutOfRangeException.ThrowIfNegative(triangleCount);
-            string glbPath = Path.Combine(requestDirectory, "Draft", "Model.glb");
-            EnsureModelingResultHasNoLinks(modelingDirectory, glbPath);
-            FileInfo glb = new(glbPath);
-            if (glb.Exists == false)
+            JsonObject result = new() { ["request_id"] = requestId, ["state"] = "completed", ["completed"] = true, ["glb_path"] = completed.GlbPath, ["triangle_count"] = completed.TriangleCount, ["face_type"] = faceType, ["revision"] = completed.Revision };
+            if (completed.FaceCount > 0)
             {
-                return ModelingRequestState(requestId, "unknown");
+                result["face_count"] = completed.FaceCount;
+                result["quad_count"] = completed.QuadCount;
             }
-            if (glb.Length == 0)
+            if (completed.ObjPath.Length > 0)
             {
-                return ModelingRequestState(requestId, "unknown");
+                result["obj_path"] = completed.ObjPath;
             }
-            JsonObject result = new() { ["request_id"] = requestId, ["state"] = "completed", ["completed"] = true, ["glb_path"] = glbPath, ["triangle_count"] = triangleCount };
-            if (completion.RootElement.TryGetProperty("reviewIncomplete", out JsonElement reviewIncomplete) == true)
+            if (completed.MaterialPath.Length > 0)
             {
-                if (reviewIncomplete.ValueKind == JsonValueKind.True)
-                {
-                    result["review_incomplete"] = true;
-                }
+                result["material_path"] = completed.MaterialPath;
             }
-            if (completion.RootElement.TryGetProperty("projectVersion", out JsonElement projectVersion) == true)
+            if (completed.ReviewIncomplete == true)
             {
-                if (projectVersion.GetInt32() != 1)
-                {
-                    return ModelingRequestState(requestId, "unknown");
-                }
-                string projectPath = Path.Combine(requestDirectory, "Draft", "Model" + ModelingService.ProjectExtension);
-                EnsureModelingResultHasNoLinks(modelingDirectory, projectPath);
-                FileInfo project = new(projectPath);
-                if (project.Exists == false)
-                {
-                    return ModelingRequestState(requestId, "unknown");
-                }
-                if (project.Length == 0)
-                {
-                    return ModelingRequestState(requestId, "unknown");
-                }
-                result["project_path"] = projectPath;
+                result["review_incomplete"] = true;
+            }
+            if (completed.ReviewStopped == true)
+            {
+                result["review_stopped"] = true;
+            }
+            if (completed.ProjectPath.Length > 0)
+            {
+                result["project_path"] = completed.ProjectPath;
             }
             cancellationToken.ThrowIfCancellationRequested();
             return result;

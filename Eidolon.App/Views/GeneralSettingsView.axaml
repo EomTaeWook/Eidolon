@@ -1,6 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Eidolon.App.ViewModels" x:Class="Eidolon.App.Views.GeneralSettingsView" x:DataType="vm:StudioViewModel">
-  <Grid RowDefinitions="*,Auto">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="card" Margin="0,0,16,12" Padding="16,12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="4" VerticalAlignment="Center">
+          <TextBlock Text="{DynamicResource EidolonText173}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock Text="{DynamicResource EidolonText342}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !Settings.Session.IsIdle}" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="{DynamicResource EidolonText182}" Command="{Binding Settings.SaveSettingsCommand}" Classes="primary" MinWidth="80" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
       <StackPanel Margin="0,0,16,16" Spacing="12">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
           <Border Classes="card" Padding="16">
@@ -47,14 +56,5 @@
         </WrapPanel>
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row="1" Classes="card" Margin="0,0,16,0" Padding="16,12">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <StackPanel Spacing="4" VerticalAlignment="Center">
-          <TextBlock Text="{DynamicResource EidolonText173}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-          <TextBlock Text="{DynamicResource EidolonText342}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !Settings.Session.IsIdle}" />
-        </StackPanel>
-        <Button Grid.Column="1" Content="{DynamicResource EidolonText182}" Command="{Binding Settings.SaveSettingsCommand}" Classes="primary" MinWidth="80" VerticalAlignment="Center" />
-      </Grid>
-    </Border>
   </Grid>
 </UserControl>

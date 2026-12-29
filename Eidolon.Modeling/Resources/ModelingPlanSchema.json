@@ -7,6 +7,7 @@
       "items": {
         "anyOf": [
           { "$ref": "#/$defs/put" },
+          { "$ref": "#/$defs/mirror" },
           { "$ref": "#/$defs/remove" },
           { "$ref": "#/$defs/copy" },
           { "$ref": "#/$defs/fit" }
@@ -24,7 +25,8 @@
     "color": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 3, "maxItems": 3 },
     "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
     "section": { "type": "array", "items": { "$ref": "#/$defs/coordinate" }, "minItems": 5, "maxItems": 5 },
-    "triangle": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 16383 }, "minItems": 3, "maxItems": 3 },
+    "face": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 16383 }, "minItems": 3, "maxItems": 4 },
+    "ring": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 3, "maxItems": 64 },
     "box": {
       "type": "object",
       "properties": {
@@ -63,6 +65,19 @@
       "required": ["shape", "center", "rotation", "sections", "segments", "color"],
       "additionalProperties": false
     },
+    "skin": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["skin"] },
+        "center": { "$ref": "#/$defs/vector" },
+        "rotation": { "$ref": "#/$defs/vector" },
+        "rings": { "type": "array", "items": { "$ref": "#/$defs/ring" }, "minItems": 2, "maxItems": 128 },
+        "smooth": { "type": "boolean" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["shape", "center", "rotation", "rings", "smooth", "color"],
+      "additionalProperties": false
+    },
     "mesh": {
       "type": "object",
       "properties": {
@@ -70,11 +85,11 @@
         "center": { "$ref": "#/$defs/vector" },
         "rotation": { "$ref": "#/$defs/vector" },
         "vertices": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 3, "maxItems": 16384 },
-        "triangles": { "type": "array", "items": { "$ref": "#/$defs/triangle" }, "minItems": 1, "maxItems": 32768 },
+        "faces": { "type": "array", "items": { "$ref": "#/$defs/face" }, "minItems": 1, "maxItems": 32768 },
         "smooth": { "type": "boolean" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["shape", "center", "rotation", "vertices", "triangles", "smooth", "color"],
+      "required": ["shape", "center", "rotation", "vertices", "faces", "smooth", "color"],
       "additionalProperties": false
     },
     "put": {
@@ -87,11 +102,22 @@
             { "$ref": "#/$defs/box" },
             { "$ref": "#/$defs/ellipsoid" },
             { "$ref": "#/$defs/loft" },
+            { "$ref": "#/$defs/skin" },
             { "$ref": "#/$defs/mesh" }
           ]
         }
       },
       "required": ["op", "name", "part"],
+      "additionalProperties": false
+    },
+    "mirror": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["mirror"] },
+        "name": { "type": "string" },
+        "source": { "type": "string" }
+      },
+      "required": ["op", "name", "source"],
       "additionalProperties": false
     },
     "remove": {

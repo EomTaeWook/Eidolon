@@ -14,7 +14,9 @@ namespace Eidolon.App.ViewModels
 {
     public class ModelingViewModel : StudioPanelViewModel
     {
+        private const int MaximumVersionCount = 30;
         private readonly ModelingService _modelingService;
+        private readonly ModelingResultStore _resultStore;
         private readonly CodexExecutableLocator _codexExecutableLocator;
         private readonly JobStore _jobStore;
         private readonly AssetImageLoader _assetImageLoader;
@@ -36,18 +38,26 @@ namespace Eidolon.App.ViewModels
         private Task _wslStatusTask = Task.CompletedTask;
         private string _sourceProjectPath = string.Empty;
         private string _partsProjectPath = string.Empty;
-        private string _resultSourceProjectPath = string.Empty;
-        private string _resultPartsProjectPath = string.Empty;
         private string _instructions = string.Empty;
+        private string _feedback = string.Empty;
+        private ModelingVersionItem _feedbackTarget;
         private decimal? _maximumTriangleCount = 0m;
         private ModelingAgent _selectedModelingAgent = ModelingAgent.Codex;
+        private int _selectedFaceTypeIndex;
+        private int _selectedReviewRounds = ModelingInput.ReviewRoundLimit;
         private string _outputDirectory = string.Empty;
+        private string _lastRequestDirectory = string.Empty;
         private string _statusKey = "EidolonText774";
         private AssetCollection _selectedCollection;
         private int _selectedInputTab;
         private ModelingInput _activeInput;
         private WorkRequest _activeRequest;
         private ModelingResult _result;
+        private ModelingVersionItem _selectedVersion;
+        private ModelingVersionItem _previewVersion;
+        private CancellationTokenSource _reviewStopCancellationTokenSource;
+        private bool _hasLoadedVersions;
+        private Task _versionsLoadTask = Task.CompletedTask;
         private bool _isModeling;
         private bool _closed;
         private Task _collectionsLoadTask = Task.CompletedTask;
@@ -68,6 +78,49 @@ namespace Eidolon.App.ViewModels
             get;
             private set;
         } = new ObservableCollection<ModelingCollectionItem>();
+
+        public ObservableCollection<ModelingVersionItem> Versions
+        {
+            get;
+            private set;
+        } = new ObservableCollection<ModelingVersionItem>();
+
+        public bool HasVersions
+        {
+            get
+            {
+                return Versions.Count > 0;
+            }
+        }
+
+        public ModelingVersionItem SelectedVersion
+        {
+            get
+            {
+                return _selectedVersion;
+            }
+            set
+            {
+                // The list control reports null while an item is being replaced.
+                if (value == null)
+                {
+                    return;
+                }
+                if (value == _selectedVersion)
+                {
+                    return;
+                }
+                ShowVersion(value);
+                if (_feedbackTarget != null)
+                {
+                    // Other versions can be compared while writing feedback. Keep the options chosen for that feedback.
+                    return;
+                }
+                SelectedFaceTypeIndex = (int)value.Result.FaceType;
+                SelectedReviewRounds = value.Result.MaximumReviewRounds;
+                MaximumTriangleCount = value.Result.MaximumTriangleCount;
+            }
+        }
 
         public bool IsCollectionPickerOpen
         {
@@ -583,9 +636,28 @@ namespace Eidolon.App.ViewModels
             private set;
         }
 
-        public ModelingViewModel(StudioSession session, StudioNavigationViewModel navigation, StudioWorkPresenter work, StringHelper strings, DesktopDialogs dialogs, ModelingService modelingService, CodexExecutableLocator codexExecutableLocator, JobStore jobStore, AssetImageLoader assetImageLoader, ModelingAgentStatusChecker agentStatusChecker) : base(session, navigation, work, strings, dialogs)
+        public AsyncCommand SaveObjCommand
+        {
+            get;
+            private set;
+        }
+
+        public AsyncCommand ApplyFeedbackCommand
+        {
+            get;
+            private set;
+        }
+
+        public AsyncCommand FinishReviewCommand
+        {
+            get;
+            private set;
+        }
+
+        public ModelingViewModel(StudioSession session, StudioNavigationViewModel navigation, StudioWorkPresenter work, StringHelper strings, DesktopDialogs dialogs, ModelingService modelingService, ModelingResultStore resultStore, CodexExecutableLocator codexExecutableLocator, JobStore jobStore, AssetImageLoader assetImageLoader, ModelingAgentStatusChecker agentStatusChecker) : base(session, navigation, work, strings, dialogs)
         {
             _modelingService = modelingService;
+            _resultStore = resultStore;
             _codexExecutableLocator = codexExecutableLocator;
             _jobStore = jobStore;
             _assetImageLoader = assetImageLoader;
@@ -715,8 +787,11 @@ namespace Eidolon.App.ViewModels
                 return Task.CompletedTask;
             }, () => CanContinue);
             OpenResultCommand = Command(() => _dialogs.OpenFolderAsync(OutputDirectory), () => CanOpenResult);
-            SaveProjectCommand = Command(() => _dialogs.ExportModelingFileAsync(ProjectPath, _resultSourceProjectPath, _resultPartsProjectPath), () => CanContinue);
-            SaveGlbCommand = Command(() => _dialogs.ExportModelingFileAsync(GlbPath, _resultSourceProjectPath, _resultPartsProjectPath), () => CanSaveGlb);
+            SaveProjectCommand = Command(() => _dialogs.ExportModelingFileAsync(ProjectPath, _result.SourceProjectPath, _result.PartsProjectPath), () => CanContinue);
+            SaveGlbCommand = Command(() => _dialogs.ExportModelingFileAsync(GlbPath, _result.SourceProjectPath, _result.PartsProjectPath), () => CanSaveGlb);
+            SaveObjCommand = Command(() => _dialogs.ExportModelingFileAsync(ObjPath, _result.SourceProjectPath, _result.PartsProjectPath), () => CanSaveObj);
+            ApplyFeedbackCommand = Command(ApplyFeedbackAsync, () => CanApplyFeedback);
+            FinishReviewCommand = Command(FinishReviewAsync, () => CanFinishReview);
         }
 
         public string ReferencePath
@@ -878,6 +953,42 @@ namespace Eidolon.App.ViewModels
             }
         }
 
+        public int SelectedFaceTypeIndex
+        {
+            get
+            {
+                return _selectedFaceTypeIndex;
+            }
+            set
+            {
+                if (Enum.IsDefined((ModelingFaceType)value) == false)
+                {
+                    return;
+                }
+                Set(ref _selectedFaceTypeIndex, value);
+            }
+        }
+
+        public int SelectedReviewRounds
+        {
+            get
+            {
+                return _selectedReviewRounds;
+            }
+            set
+            {
+                if (value < 0)
+                {
+                    return;
+                }
+                if (value > ModelingInput.ReviewRoundLimit)
+                {
+                    return;
+                }
+                Set(ref _selectedReviewRounds, value);
+            }
+        }
+
         public string TriangleCountCaption
         {
             get
@@ -885,6 +996,10 @@ namespace Eidolon.App.ViewModels
                 if (_result == null)
                 {
                     return string.Empty;
+                }
+                if (_result.FaceType == ModelingFaceType.Quad)
+                {
+                    return _strings.Format("EidolonText860", _result.QuadCount, _result.FaceCount - _result.QuadCount, _result.TriangleCount);
                 }
                 if (_result.TriangleCount > 0)
                 {
@@ -914,6 +1029,52 @@ namespace Eidolon.App.ViewModels
                 {
                     RefreshCommands();
                 }
+            }
+        }
+
+        public string Feedback
+        {
+            get
+            {
+                return _feedback;
+            }
+            set
+            {
+                if (Set(ref _feedback, value) == false)
+                {
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(value) == true)
+                {
+                    _feedbackTarget = null;
+                }
+                else if (_feedbackTarget == null)
+                {
+                    // A model that finishes while the user is writing must not receive this feedback.
+                    _feedbackTarget = _selectedVersion;
+                }
+                RefreshCommands();
+            }
+        }
+
+        public string FeedbackTargetCaption
+        {
+            get
+            {
+                ModelingVersionItem target = _feedbackTarget;
+                if (string.IsNullOrWhiteSpace(Feedback) == true)
+                {
+                    target = _selectedVersion;
+                }
+                else if (target == null)
+                {
+                    return _strings.GetString("EidolonText874");
+                }
+                if (target == null)
+                {
+                    return string.Empty;
+                }
+                return _strings.Format("EidolonText873", target.Caption);
             }
         }
 
@@ -951,6 +1112,30 @@ namespace Eidolon.App.ViewModels
                     return string.Empty;
                 }
                 return _result.GlbPath;
+            }
+        }
+
+        public string ObjPath
+        {
+            get
+            {
+                if (_result == null)
+                {
+                    return string.Empty;
+                }
+                return _result.ObjPath;
+            }
+        }
+
+        public bool IsShowingPreview
+        {
+            get
+            {
+                if (_result == null)
+                {
+                    return false;
+                }
+                return _result.IsPreview;
             }
         }
 
@@ -996,6 +1181,74 @@ namespace Eidolon.App.ViewModels
                     return false;
                 }
                 return File.Exists(GlbPath);
+            }
+        }
+
+        public bool CanSaveObj
+        {
+            get
+            {
+                if (Session.IsClosing == true)
+                {
+                    return false;
+                }
+                return File.Exists(ObjPath);
+            }
+        }
+
+        public bool CanFinishReview
+        {
+            get
+            {
+                if (_previewVersion == null)
+                {
+                    return false;
+                }
+                if (_selectedVersion != _previewVersion)
+                {
+                    return false;
+                }
+                if (_reviewStopCancellationTokenSource == null)
+                {
+                    return false;
+                }
+                return _reviewStopCancellationTokenSource.IsCancellationRequested == false;
+            }
+        }
+
+        public bool CanApplyFeedback
+        {
+            get
+            {
+                if (Session.CanQueue == false)
+                {
+                    return false;
+                }
+                if (_closed == true)
+                {
+                    return false;
+                }
+                if (_feedbackTarget == null)
+                {
+                    return false;
+                }
+                if (_agentStatus != ModelingAgentStatus.Ready)
+                {
+                    return false;
+                }
+                if (SelectedModelingAgent != ModelingAgent.Codex)
+                {
+                    return false;
+                }
+                if (HasValidTriangleLimit() == false)
+                {
+                    return false;
+                }
+                if (_feedbackTarget.Result.IsPreview == true)
+                {
+                    return true;
+                }
+                return File.Exists(_feedbackTarget.Result.ProjectPath);
             }
         }
 
@@ -1071,16 +1324,7 @@ namespace Eidolon.App.ViewModels
                         return _strings.GetString("EidolonText765");
                     }
                 }
-                decimal maximumTriangleCount = MaximumTriangleCount.GetValueOrDefault();
-                if (maximumTriangleCount < 0m)
-                {
-                    return _strings.GetString("EidolonText788");
-                }
-                if (maximumTriangleCount > 1000000m)
-                {
-                    return _strings.GetString("EidolonText788");
-                }
-                if (decimal.Truncate(maximumTriangleCount) != maximumTriangleCount)
+                if (HasValidTriangleLimit() == false)
                 {
                     return _strings.GetString("EidolonText788");
                 }
@@ -1139,6 +1383,20 @@ namespace Eidolon.App.ViewModels
                 }
                 return HasInputIssue == false;
             }
+        }
+
+        private bool HasValidTriangleLimit()
+        {
+            decimal maximumTriangleCount = MaximumTriangleCount.GetValueOrDefault();
+            if (maximumTriangleCount < 0m)
+            {
+                return false;
+            }
+            if (maximumTriangleCount > 1000000m)
+            {
+                return false;
+            }
+            return decimal.Truncate(maximumTriangleCount) == maximumTriangleCount;
         }
 
         private Task PickReferenceAsync()
@@ -1526,28 +1784,55 @@ namespace Eidolon.App.ViewModels
                     references.Add(new ModelingReference(imageItem.Direction, imageItem.ImagePath));
                 }
             }
-            string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
-            int maximumTriangleCount = decimal.ToInt32(MaximumTriangleCount.GetValueOrDefault());
-            ModelingAgent agent = SelectedModelingAgent;
-            string agentExecutablePath = _checkedAgentExecutablePath;
-            string agentModel = string.Empty;
-            string agentReasoningEffort = string.Empty;
-            if (agent == ModelingAgent.Codex)
-            {
-                agentModel = Session.Settings.CodexModel;
-                agentReasoningEffort = Session.Settings.CodexReasoningEffort;
-            }
             string instructions = string.Empty;
             if (string.IsNullOrWhiteSpace(Instructions) == false)
             {
                 instructions = Instructions.Trim();
             }
-            ModelingInput input = new ModelingInput(agentExecutablePath, agentModel, agentReasoningEffort, outputDirectory,SourceProjectPath, instructions, references, maximumTriangleCount, agent, PartsProjectPath, Session.Settings.InstallDirectory);
-            EnqueueModelingInput(input, false);
+            EnqueueModelingInput(CreateInput(SourceProjectPath, PartsProjectPath, instructions, references, false), false);
             return Task.CompletedTask;
         }
 
-        internal async Task<(string RequestId, WorkRequest Request)> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, string partsProjectPath, int maximumTriangleCount, CancellationToken cancellationToken)
+        private ModelingInput CreateInput(string sourceProjectPath, string partsProjectPath, string instructions, IReadOnlyList<ModelingReference> references, bool isFeedback)
+        {
+            string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
+            int maximumTriangleCount = decimal.ToInt32(MaximumTriangleCount.GetValueOrDefault());
+            return new ModelingInput(_checkedAgentExecutablePath, Session.Settings.CodexModel, Session.Settings.CodexReasoningEffort, outputDirectory, sourceProjectPath, instructions, references, maximumTriangleCount, ModelingAgent.Codex, partsProjectPath, Session.Settings.InstallDirectory, (ModelingFaceType)SelectedFaceTypeIndex, SelectedReviewRounds, isFeedback);
+        }
+
+        private Task ApplyFeedbackAsync()
+        {
+            if (CanApplyFeedback == false)
+            {
+                return Task.CompletedTask;
+            }
+            ModelingResult target = _feedbackTarget.Result;
+            string sourceProjectPath = target.ProjectPath;
+            if (target.IsPreview == true)
+            {
+                // The queued edit starts after the running request publishes this draft.
+                sourceProjectPath = Path.Combine(target.DirectoryPath, "Draft", "Model" + ModelingService.ProjectExtension);
+            }
+            // The engine reuses the reference images and earlier requests recorded with the source result.
+            EnqueueModelingInput(CreateInput(sourceProjectPath, string.Empty, Feedback.Trim(), Array.Empty<ModelingReference>(), true), false);
+            Feedback = string.Empty;
+            if (target.IsPreview == false)
+            {
+                return Task.CompletedTask;
+            }
+            return FinishReviewAsync();
+        }
+
+        private Task FinishReviewAsync()
+        {
+            if (_reviewStopCancellationTokenSource == null)
+            {
+                return Task.CompletedTask;
+            }
+            return _reviewStopCancellationTokenSource.CancelAsync();
+        }
+
+        internal async Task<(string RequestId, WorkRequest Request)> EnqueueAsync(string instructions, IReadOnlyList<ModelingReference> references, string sourceProjectPath, string partsProjectPath, int maximumTriangleCount, ModelingFaceType faceType, int maximumReviewRounds, bool isFeedback, CancellationToken cancellationToken)
         {
             EnsureModelingCanQueue(cancellationToken);
             DesktopSettings settings = Session.Settings.Copy();
@@ -1624,7 +1909,7 @@ namespace Eidolon.App.ViewModels
             }
             EnsureModelingCanQueue(cancellationToken);
             string outputDirectory = Path.Combine(Session.DataDirectory, "Modeling", Guid.NewGuid().ToString("N"));
-            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, settings.CodexReasoningEffort, outputDirectory,capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, capturedPartsProjectPath, settings.InstallDirectory);
+            ModelingInput input = new ModelingInput(executablePath, settings.CodexModel, settings.CodexReasoningEffort, outputDirectory, capturedSourceProjectPath, capturedInstructions, validatedReferences, maximumTriangleCount, ModelingAgent.Codex, capturedPartsProjectPath, settings.InstallDirectory, faceType, maximumReviewRounds, isFeedback);
             return EnqueueModelingInput(input, true);
         }
 
@@ -1730,7 +2015,7 @@ namespace Eidolon.App.ViewModels
                     return "failed";
                 }
             }
-            if (Path.GetFileName(OutputDirectory) == requestId)
+            if (Path.GetFileName(_lastRequestDirectory) == requestId)
             {
                 if (_statusKey == "EidolonText228")
                 {
@@ -1744,18 +2029,25 @@ namespace Eidolon.App.ViewModels
             return "unknown";
         }
 
+        internal Task<ModelingResult> ReadResultAsync(string requestDirectory, CancellationToken cancellationToken)
+        {
+            return _resultStore.ReadAsync(requestDirectory, cancellationToken);
+        }
+
         private async Task ModelAsync(ModelingInput input, WorkRequest request, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
+            ModelingVersionItem previousVersion = _selectedVersion;
             _activeInput = input;
             _activeRequest = request;
+            _reviewStopCancellationTokenSource = new CancellationTokenSource();
+            _lastRequestDirectory = input.OutputDirectory;
             IsModeling = true;
-            _result = null;
-            _resultSourceProjectPath = string.Empty;
-            _resultPartsProjectPath = string.Empty;
-            OutputDirectory = input.OutputDirectory;
+            if (_result == null)
+            {
+                OutputDirectory = input.OutputDirectory;
+            }
             ReportStage(progress, StudioMessageCode.ModelingPreparing);
-            RefreshResult();
-            IProgress<ModelingStage> stageProgress = new Progress<ModelingStage>(stage =>
+            IProgress<ModelingProgress> modelingProgress = new Progress<ModelingProgress>(update =>
             {
                 if (Session.IsClosing == true)
                 {
@@ -1765,7 +2057,11 @@ namespace Eidolon.App.ViewModels
                 {
                     return;
                 }
-                switch (stage)
+                if (update.Preview != null)
+                {
+                    ShowPreview(update.Preview);
+                }
+                switch (update.Stage)
                 {
                     case ModelingStage.Opening:
                         ReportStage(progress, StudioMessageCode.ModelingPreparing);
@@ -1783,19 +2079,29 @@ namespace Eidolon.App.ViewModels
             });
             try
             {
-                ModelingResult result = await _modelingService.ModelAsync(input, stageProgress, cancellationToken);
+                ModelingResult result = await _modelingService.ModelAsync(input, modelingProgress, _reviewStopCancellationTokenSource.Token, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Session.IsClosing == true)
                 {
                     return;
                 }
-                _result = result;
-                _resultSourceProjectPath = input.SourceProjectPath;
-                _resultPartsProjectPath = input.PartsProjectPath;
-                OutputDirectory = result.DirectoryPath;
+                ModelingVersionItem version = new ModelingVersionItem(result, _strings);
+                Versions.Insert(0, version);
+                if (_previewVersion != null)
+                {
+                    if (_feedbackTarget == _previewVersion)
+                    {
+                        _feedbackTarget = version;
+                    }
+                }
+                ShowVersion(version);
                 if (result.ReviewIncomplete == true)
                 {
                     SetStage("EidolonText763");
+                }
+                else if (result.ReviewStopped == true)
+                {
+                    SetStage("EidolonText867");
                 }
                 else
                 {
@@ -1803,7 +2109,6 @@ namespace Eidolon.App.ViewModels
                 }
                 Session.Indeterminate = false;
                 Session.Percent = 100;
-                RefreshResult();
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == true)
             {
@@ -1813,7 +2118,6 @@ namespace Eidolon.App.ViewModels
             }
             catch (ModelingException error)
             {
-                OutputDirectory = error.DirectoryPath;
                 _statusKey = "EidolonText229";
                 Raise(nameof(StageCaption));
                 throw new InvalidOperationException(_strings.Format("EidolonText762", error.DirectoryPath), error);
@@ -1828,7 +2132,119 @@ namespace Eidolon.App.ViewModels
             {
                 _activeInput = null;
                 _activeRequest = null;
+                _reviewStopCancellationTokenSource = null;
+                RemovePreview(previousVersion);
+                while (Versions.Count > MaximumVersionCount)
+                {
+                    Versions.RemoveAt(Versions.Count - 1);
+                }
                 IsModeling = false;
+            }
+        }
+
+        private void ShowVersion(ModelingVersionItem version)
+        {
+            _selectedVersion = version;
+            _result = null;
+            if (version != null)
+            {
+                _result = version.Result;
+                OutputDirectory = _result.DirectoryPath;
+            }
+            Raise(nameof(HasVersions));
+            Raise(nameof(SelectedVersion));
+            RefreshResult();
+        }
+
+        private void ShowPreview(ModelingResult preview)
+        {
+            ModelingVersionItem previousPreview = _previewVersion;
+            _previewVersion = new ModelingVersionItem(preview, _strings);
+            Versions.Insert(0, _previewVersion);
+            if (previousPreview == null)
+            {
+                ShowVersion(_previewVersion);
+                return;
+            }
+            if (_feedbackTarget == previousPreview)
+            {
+                _feedbackTarget = _previewVersion;
+            }
+            if (_selectedVersion == previousPreview)
+            {
+                ShowVersion(_previewVersion);
+            }
+            Versions.Remove(previousPreview);
+        }
+
+        private void RemovePreview(ModelingVersionItem previousVersion)
+        {
+            ModelingVersionItem preview = _previewVersion;
+            if (preview == null)
+            {
+                return;
+            }
+            _previewVersion = null;
+            if (_feedbackTarget == preview)
+            {
+                // The draft was not saved, so there is no project to improve.
+                _feedbackTarget = null;
+            }
+            if (_selectedVersion == preview)
+            {
+                ShowVersion(previousVersion);
+            }
+            Versions.Remove(preview);
+            Raise(nameof(HasVersions));
+            RefreshCommands();
+        }
+
+        private async Task LoadVersionsAsync()
+        {
+            try
+            {
+                string modelingDirectory = Path.Combine(Session.DataDirectory, "Modeling");
+                List<ModelingResult> results = await Task.Run(() => _resultStore.ReadRecentAsync(modelingDirectory, MaximumVersionCount, Session.Lifetime), Session.Lifetime);
+                if (_closed == true)
+                {
+                    return;
+                }
+                if (Session.IsClosing == true)
+                {
+                    return;
+                }
+                foreach (ModelingResult result in results)
+                {
+                    ModelingVersionItem version = new ModelingVersionItem(result, _strings);
+                    if (Versions.Any(existing => existing.RequestId == version.RequestId) == true)
+                    {
+                        continue;
+                    }
+                    Versions.Add(version);
+                }
+                Raise(nameof(HasVersions));
+                if (_selectedVersion != null)
+                {
+                    return;
+                }
+                if (IsModeling == true)
+                {
+                    return;
+                }
+                SelectedVersion = Versions.FirstOrDefault();
+            }
+            catch (OperationCanceledException) when (Session.Lifetime.IsCancellationRequested == true)
+            {
+            }
+            catch (Exception error)
+            {
+                if (_closed == false)
+                {
+                    if (Session.IsClosing == false)
+                    {
+                        OnCommandError(error);
+                    }
+                }
             }
         }
 
@@ -1852,6 +2268,8 @@ namespace Eidolon.App.ViewModels
             Raise(nameof(HasTriangleCountCaption));
             Raise(nameof(ProjectPath));
             Raise(nameof(GlbPath));
+            Raise(nameof(ObjPath));
+            Raise(nameof(IsShowingPreview));
             RefreshCommands();
         }
 
@@ -2266,6 +2684,11 @@ namespace Eidolon.App.ViewModels
                 }
                 return;
             }
+            if (_hasLoadedVersions == false)
+            {
+                _hasLoadedVersions = true;
+                _versionsLoadTask = LoadVersionsAsync();
+            }
             if (_hasCheckedAgent == false)
             {
                 _ = RefreshAgentStatusAsync();
@@ -2321,6 +2744,9 @@ namespace Eidolon.App.ViewModels
             Raise(nameof(CanModel));
             Raise(nameof(CanContinue));
             Raise(nameof(CanSaveGlb));
+            Raise(nameof(CanSaveObj));
+            Raise(nameof(CanFinishReview));
+            Raise(nameof(FeedbackTargetCaption));
             Raise(nameof(CanOpenResult));
             base.RefreshCommands();
         }
@@ -2331,6 +2757,11 @@ namespace Eidolon.App.ViewModels
             {
                 collectionItem.Localize(_strings);
             }
+            foreach (ModelingVersionItem version in Versions)
+            {
+                version.Localize(_strings);
+            }
+            Raise(nameof(FeedbackTargetCaption));
             Raise(nameof(TriangleCountCaption));
             Raise(nameof(HasTriangleCountCaption));
             SingleImage.Localize(_strings);
@@ -2355,7 +2786,7 @@ namespace Eidolon.App.ViewModels
             }
             try
             {
-                await Task.WhenAll(DirectionImages.Concat(AdditionalDirectionImages).Prepend(SingleImage).Select(imageItem => imageItem.ImageLoadTask).Prepend(_collectionsLoadTask).Prepend(_collectionThumbnailLoadTask).Prepend(_agentStatusTask).Prepend(_wslStatusTask));
+                await Task.WhenAll(DirectionImages.Concat(AdditionalDirectionImages).Prepend(SingleImage).Select(imageItem => imageItem.ImageLoadTask).Prepend(_collectionsLoadTask).Prepend(_collectionThumbnailLoadTask).Prepend(_agentStatusTask).Prepend(_wslStatusTask).Prepend(_versionsLoadTask));
             }
             catch (OperationCanceledException) when (Session.IsClosing == true)
             {

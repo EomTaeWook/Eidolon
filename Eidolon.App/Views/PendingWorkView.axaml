@@ -21,7 +21,7 @@
               </ItemsControl>
             </ScrollViewer>
           </Border>
-          <Button Grid.Row="2" Content="{DynamicResource EidolonText246}" Command="{Binding ClearPendingCommand}" HorizontalAlignment="Right" MinHeight="32" FontSize="12" Padding="12,4" />
+          <Button Grid.Row="2" Content="{DynamicResource EidolonText246}" Command="{Binding ClearPendingCommand}" HorizontalAlignment="Right" MinHeight="32" FontSize="12" Padding="12,4" Classes="danger" />
         </Grid>
       </Flyout>
     </DropDownButton.Flyout>

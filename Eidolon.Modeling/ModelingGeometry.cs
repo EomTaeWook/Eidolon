@@ -7,6 +7,12 @@ namespace Eidolon.Modeling
     {
         public static ModelingMesh Build(string name, JsonObject part, int resolution)
         {
+            bool mirrored = part["mirrored"]?.GetValue<bool>() ?? false;
+            if (mirrored == true)
+            {
+                // Build the original side and reflect its vertices. Reflected coordinates alone would start each ring at another angle.
+                part = ReflectCoordinates(part);
+            }
             Vector3 center = ReadVector(part["center"], Vector3.Zero);
             Matrix4x4 transform = ReadRotation(part);
             Vector3 color = ReadVector(part["color"], new Vector3(0.65f));
@@ -32,7 +38,7 @@ namespace Eidolon.Modeling
             }
             segments = Math.Min(segments, resolution);
             string shape = part["shape"]?.GetValue<string>();
-            (Vector3[] Vertices, int[] Indices) geometry;
+            (Vector3[] Vertices, int[] Indices, int[] Faces) geometry;
             bool smooth = false;
             switch (shape)
             {
@@ -47,8 +53,14 @@ namespace Eidolon.Modeling
                     geometry = Loft(part["sections"].AsArray(), segments);
                     smooth = true;
                     break;
+                case "skin":
+                    geometry = Skin(part["rings"].AsArray());
+                    smooth = part["smooth"]?.GetValue<bool>() ?? true;
+                    break;
                 case "mesh":
-                    geometry = CustomMesh(part["vertices"].AsArray(), part["triangles"].AsArray());
+                    // Projects saved before four-corner faces keep their list under triangles.
+                    JsonNode polygons = part["faces"] ?? part["triangles"];
+                    geometry = CustomMesh(part["vertices"].AsArray(), polygons.AsArray());
                     smooth = part["smooth"]?.GetValue<bool>() ?? false;
                     break;
                 default:
@@ -60,6 +72,14 @@ namespace Eidolon.Modeling
                 vertices[index] = Vector3.Transform(vertices[index], transform) + center;
             }
             int[] indices = geometry.Indices;
+            if (mirrored == true)
+            {
+                for (int index = 0; index < vertices.Length; index++)
+                {
+                    vertices[index].X = -vertices[index].X;
+                }
+                ReverseFaces(indices, geometry.Faces);
+            }
             Vector3[] normals = Array.Empty<Vector3>();
             if (smooth == true)
             {
@@ -73,6 +93,11 @@ namespace Eidolon.Modeling
                 Vector3 normal = Vector3.Cross(vertices[second] - vertices[first], vertices[third] - vertices[first]);
                 if (normal.LengthSquared() <= 0)
                 {
+                    if (shape == "skin")
+                    {
+                        // Narrow skin tips can lose their area to rounding after the part is moved.
+                        continue;
+                    }
                     throw new InvalidDataException("The part contains a degenerate triangle.");
                 }
                 if (smooth == true)
@@ -91,7 +116,82 @@ namespace Eidolon.Modeling
                 }
                 normals[index] = Vector3.UnitY;
             }
-            return new ModelingMesh(name, color, vertices, indices, normals);
+            return new ModelingMesh(name, color, vertices, indices, geometry.Faces, normals);
+        }
+
+        public static JsonObject Mirror(JsonObject source)
+        {
+            JsonObject part = ReflectCoordinates(source);
+            if (part["shape"]?.GetValue<string>() is not ("loft" or "ellipsoid" or "skin"))
+            {
+                return part;
+            }
+            bool mirrored = part["mirrored"]?.GetValue<bool>() ?? false;
+            if (mirrored == true)
+            {
+                part.Remove("mirrored");
+                return part;
+            }
+            part["mirrored"] = true;
+            return part;
+        }
+
+        private static JsonObject ReflectCoordinates(JsonObject source)
+        {
+            JsonObject part = source.DeepClone().AsObject();
+            NegateCoordinate(part["center"], 0, 3);
+            NegateCoordinate(part["rotation"], 1, 3);
+            NegateCoordinate(part["rotation"], 2, 3);
+            switch (part["shape"]?.GetValue<string>())
+            {
+                case "loft":
+                    foreach (JsonNode section in part["sections"].AsArray())
+                    {
+                        NegateCoordinate(section, 0, 5);
+                    }
+                    break;
+                case "skin":
+                    foreach (JsonNode ring in part["rings"].AsArray())
+                    {
+                        foreach (JsonNode point in ring.AsArray())
+                        {
+                            NegateCoordinate(point, 0, 3);
+                        }
+                    }
+                    break;
+                case "mesh":
+                    foreach (JsonNode vertex in part["vertices"].AsArray())
+                    {
+                        NegateCoordinate(vertex, 0, 3);
+                    }
+                    ReverseCorners(part["faces"] ?? part["triangles"]);
+                    break;
+            }
+            return part;
+        }
+
+        private static void NegateCoordinate(JsonNode value, int index, int length)
+        {
+            if (value == null)
+            {
+                return;
+            }
+            JsonArray coordinates = RequireArray(value, length);
+            coordinates[index] = -ReadCoordinate(coordinates[index]);
+        }
+
+        private static void ReverseCorners(JsonNode polygons)
+        {
+            foreach (JsonNode polygon in polygons.AsArray())
+            {
+                JsonArray corners = polygon.AsArray();
+                int[] order = corners.Select(corner => corner.GetValue<int>()).ToArray();
+                // Keep the first corner so a four-corner face is split along the matching diagonal.
+                for (int corner = 1; corner < order.Length; corner++)
+                {
+                    corners[corner] = order[order.Length - corner];
+                }
+            }
         }
 
         public static Vector3 ViewDirection(string view)
@@ -191,7 +291,7 @@ namespace Eidolon.Modeling
             return Matrix4x4.CreateRotationX(rotation.X) * Matrix4x4.CreateRotationY(rotation.Y) * Matrix4x4.CreateRotationZ(rotation.Z);
         }
 
-        private static (Vector3[], int[]) Box(Vector3 size)
+        private static (Vector3[], int[], int[]) Box(Vector3 size)
         {
             Vector3 radius = size / 2;
             Vector3[] vertices =
@@ -202,10 +302,11 @@ namespace Eidolon.Modeling
                 new(radius.X, radius.Y, radius.Z), new(-radius.X, radius.Y, radius.Z)
             ];
             int[] indices = [0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2];
-            return (vertices, indices);
+            int[] faces = [0, 3, 2, 1, 4, 5, 6, 7, 0, 4, 7, 3, 1, 2, 6, 5, 0, 1, 5, 4, 3, 7, 6, 2];
+            return (vertices, indices, faces);
         }
 
-        private static (Vector3[], int[]) Ellipsoid(Vector3 radius, int segments)
+        private static (Vector3[], int[], int[]) Ellipsoid(Vector3 radius, int segments)
         {
             int latitudeBands = Math.Max(3, segments / 2);
             int rings = latitudeBands - 1;
@@ -219,10 +320,10 @@ namespace Eidolon.Modeling
             }
             vertices[^2] = -Vector3.UnitY * radius.Y;
             vertices[^1] = Vector3.UnitY * radius.Y;
-            return (vertices, ConnectRings(rings, segments));
+            return (vertices, ConnectRings(rings, segments), ConnectRingFaces(rings, segments, false));
         }
 
-        private static (Vector3[], int[]) Loft(JsonArray sections, int segments)
+        private static (Vector3[], int[], int[]) Loft(JsonArray sections, int segments)
         {
             if (sections.Count < 2)
             {
@@ -272,7 +373,196 @@ namespace Eidolon.Modeling
             }
             vertices[^2] = centers[0];
             vertices[^1] = centers[^1];
-            return (vertices, ConnectRings(centers.Length, segments));
+            return (vertices, ConnectRings(centers.Length, segments), ConnectRingFaces(centers.Length, segments, true));
+        }
+
+        private static (Vector3[], int[], int[]) Skin(JsonArray rings)
+        {
+            if (rings.Count < 2)
+            {
+                throw new InvalidDataException("A skin needs at least two rings.");
+            }
+            if (rings.Count > 128)
+            {
+                throw new InvalidDataException("A skin supports at most 128 rings.");
+            }
+            List<Vector3[]> contours = new(rings.Count);
+            int segments = 0;
+            foreach (JsonNode ring in rings)
+            {
+                JsonArray points = ring.AsArray();
+                if (points.Count < 3)
+                {
+                    throw new InvalidDataException("A skin ring needs at least three points.");
+                }
+                if (points.Count > 64)
+                {
+                    throw new InvalidDataException("A skin ring supports at most 64 points.");
+                }
+                Vector3[] contour = new Vector3[points.Count];
+                for (int index = 0; index < points.Count; index++)
+                {
+                    contour[index] = ReadPoint(points[index]);
+                }
+                contours.Add(contour);
+                segments = Math.Max(segments, contour.Length);
+            }
+            List<Vector3> ringPoints = new(contours.Count * segments + 2);
+            foreach (Vector3[] contour in contours)
+            {
+                if (contour.Length == segments)
+                {
+                    ringPoints.AddRange(contour);
+                    continue;
+                }
+                ringPoints.AddRange(ResampleContour(contour, segments));
+            }
+            List<int> indices = new((contours.Count + 1) * segments * 6);
+            List<int> faces = new((contours.Count + 1) * segments * 4);
+            int lastRing = (contours.Count - 1) * segments;
+            for (int ring = 0; ring < lastRing; ring += segments)
+            {
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int first = ring + segment;
+                    int next = ring + (segment + 1) % segments;
+                    indices.AddRange(new[] { first, next, first + segments, next, next + segments, first + segments });
+                    AddFace(faces, first, next, next + segments, first + segments);
+                }
+            }
+            ModelingCapBuilder.Add(ringPoints, 0, segments, true, indices, faces);
+            ModelingCapBuilder.Add(ringPoints, lastRing, segments, false, indices, faces);
+            Vector3[] vertices = ringPoints.ToArray();
+            int[] triangles = indices.ToArray();
+            int[] polygons = faces.ToArray();
+            if (FindSignedVolume(vertices, triangles) < 0)
+            {
+                ReverseFaces(triangles, polygons);
+            }
+            return RemoveCollapsedFaces(vertices, triangles, polygons);
+        }
+
+        private static Vector3[] ResampleContour(Vector3[] contour, int count)
+        {
+            float[] distances = new float[contour.Length + 1];
+            for (int index = 0; index < contour.Length; index++)
+            {
+                distances[index + 1] = distances[index] + Vector3.Distance(contour[index], contour[(index + 1) % contour.Length]);
+            }
+            Vector3[] points = new Vector3[count];
+            int edge = 0;
+            for (int index = 0; index < count; index++)
+            {
+                float distance = distances[^1] * index / count;
+                while (edge < contour.Length - 1)
+                {
+                    if (distances[edge + 1] > distance)
+                    {
+                        break;
+                    }
+                    edge++;
+                }
+                float length = distances[edge + 1] - distances[edge];
+                float amount = 0;
+                if (length > 0)
+                {
+                    amount = (distance - distances[edge]) / length;
+                }
+                points[index] = Vector3.Lerp(contour[edge], contour[(edge + 1) % contour.Length], amount);
+            }
+            return points;
+        }
+
+        private static double FindSignedVolume(Vector3[] vertices, int[] indices)
+        {
+            Vector3 origin = vertices[0];
+            double volume = 0;
+            for (int index = 0; index < indices.Length; index += 3)
+            {
+                Vector3 first = vertices[indices[index]] - origin;
+                Vector3 second = vertices[indices[index + 1]] - origin;
+                Vector3 third = vertices[indices[index + 2]] - origin;
+                volume += Vector3.Dot(first, Vector3.Cross(second, third));
+            }
+            return volume;
+        }
+
+        private static void ReverseFaces(int[] indices, int[] faces)
+        {
+            for (int index = 0; index < indices.Length; index += 3)
+            {
+                (indices[index + 1], indices[index + 2]) = (indices[index + 2], indices[index + 1]);
+            }
+            for (int face = 0; face < faces.Length; face += 4)
+            {
+                int lastCorner = face + 3;
+                if (faces[lastCorner] < 0)
+                {
+                    lastCorner = face + 2;
+                }
+                (faces[face + 1], faces[lastCorner]) = (faces[lastCorner], faces[face + 1]);
+            }
+        }
+
+        private static (Vector3[], int[], int[]) RemoveCollapsedFaces(Vector3[] vertices, int[] indices, int[] faces)
+        {
+            List<int> remainingIndices = new(indices.Length);
+            for (int index = 0; index < indices.Length; index += 3)
+            {
+                Vector3 origin = vertices[indices[index]];
+                Vector3 normal = Vector3.Cross(vertices[indices[index + 1]] - origin, vertices[indices[index + 2]] - origin);
+                if (normal.LengthSquared() <= 0)
+                {
+                    continue;
+                }
+                remainingIndices.Add(indices[index]);
+                remainingIndices.Add(indices[index + 1]);
+                remainingIndices.Add(indices[index + 2]);
+            }
+            if (remainingIndices.Count == 0)
+            {
+                throw new InvalidDataException("The skin has no visible surface.");
+            }
+            List<int> remainingFaces = new(faces.Length);
+            int[] corners = new int[4];
+            for (int face = 0; face < faces.Length; face += 4)
+            {
+                int count = 0;
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    int index = faces[face + corner];
+                    if (index < 0)
+                    {
+                        continue;
+                    }
+                    if (count > 0)
+                    {
+                        if (vertices[index] == vertices[corners[count - 1]])
+                        {
+                            continue;
+                        }
+                    }
+                    corners[count] = index;
+                    count++;
+                }
+                if (count > 1)
+                {
+                    if (vertices[corners[0]] == vertices[corners[count - 1]])
+                    {
+                        count--;
+                    }
+                }
+                if (count < 3)
+                {
+                    continue;
+                }
+                if (count == 3)
+                {
+                    corners[3] = -1;
+                }
+                remainingFaces.AddRange(corners);
+            }
+            return (vertices, remainingIndices.ToArray(), remainingFaces.ToArray());
         }
 
         private static void WriteRing(Vector3[] vertices, int offset, int segments, Vector3 center, Vector3 firstAxis, Vector3 secondAxis, Vector2 radii)
@@ -317,41 +607,133 @@ namespace Eidolon.Modeling
             return indices;
         }
 
-        private static (Vector3[], int[]) CustomMesh(JsonArray points, JsonArray triangles)
+        private static int[] ConnectRingFaces(int rings, int segments, bool flatCaps)
+        {
+            List<int> faces = new((rings + 1) * segments * 4);
+            for (int ring = 0; ring < rings - 1; ring++)
+            {
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int first = ring * segments + segment;
+                    int next = ring * segments + (segment + 1) % segments;
+                    AddFace(faces, first, next, next + segments, first + segments);
+                }
+            }
+            int firstCap = rings * segments;
+            int lastRing = (rings - 1) * segments;
+            int step = 1;
+            if (segments == 4)
+            {
+                if (flatCaps == true)
+                {
+                    AddFace(faces, 3, 2, 1, 0);
+                    AddFace(faces, lastRing, lastRing + 1, lastRing + 2, lastRing + 3);
+                    return faces.ToArray();
+                }
+            }
+            else if (segments > 4)
+            {
+                // Merge two neighboring cap triangles. Fewer segments would make the merged face concave.
+                step = 2;
+            }
+            for (int segment = 0; segment < segments; segment += step)
+            {
+                int next = (segment + 1) % segments;
+                int opposite = -1;
+                if (segment + 2 <= segments)
+                {
+                    if (step == 2)
+                    {
+                        opposite = (segment + 2) % segments;
+                    }
+                }
+                if (opposite < 0)
+                {
+                    AddFace(faces, firstCap, next, segment, -1);
+                    AddFace(faces, firstCap + 1, lastRing + segment, lastRing + next, -1);
+                    continue;
+                }
+                AddFace(faces, firstCap, opposite, next, segment);
+                AddFace(faces, firstCap + 1, lastRing + segment, lastRing + next, lastRing + opposite);
+            }
+            return faces.ToArray();
+        }
+
+        private static void AddFace(List<int> faces, int first, int second, int third, int fourth)
+        {
+            faces.Add(first);
+            faces.Add(second);
+            faces.Add(third);
+            faces.Add(fourth);
+        }
+
+        private static (Vector3[], int[], int[]) CustomMesh(JsonArray points, JsonArray polygons)
         {
             if (points.Count > 16_384)
             {
                 throw new InvalidDataException("Too many vertices in an explicit mesh.");
             }
-            if (triangles.Count > 32_768)
+            if (polygons.Count > 32_768)
             {
-                throw new InvalidDataException("Too many triangles in an explicit mesh.");
+                throw new InvalidDataException("Too many faces in an explicit mesh.");
             }
-            if (triangles.Count == 0)
+            if (polygons.Count == 0)
             {
-                throw new InvalidDataException("An explicit mesh needs triangles.");
+                throw new InvalidDataException("An explicit mesh needs faces.");
             }
             Vector3[] vertices = new Vector3[points.Count];
             for (int index = 0; index < points.Count; index++)
             {
-                JsonArray point = RequireArray(points[index], 3);
-                vertices[index] = new Vector3(ReadCoordinate(point[0]), ReadCoordinate(point[1]), ReadCoordinate(point[2]));
+                vertices[index] = ReadPoint(points[index]);
             }
-            int[] indices = new int[triangles.Count * 3];
-            for (int triangle = 0; triangle < triangles.Count; triangle++)
+            List<int> indices = new(polygons.Count * 6);
+            int[] faces = new int[polygons.Count * 4];
+            for (int polygon = 0; polygon < polygons.Count; polygon++)
             {
-                JsonArray corners = RequireArray(triangles[triangle], 3);
-                for (int corner = 0; corner < 3; corner++)
+                JsonArray corners = polygons[polygon].AsArray();
+                if (corners.Count is not (3 or 4))
+                {
+                    throw new InvalidDataException("A mesh face needs three or four corners.");
+                }
+                int offset = polygon * 4;
+                faces[offset + 3] = -1;
+                for (int corner = 0; corner < corners.Count; corner++)
                 {
                     int index = corners[corner].GetValue<int>();
                     if ((uint)index >= vertices.Length)
                     {
                         throw new InvalidDataException("Mesh vertex index is out of range.");
                     }
-                    indices[triangle * 3 + corner] = index;
+                    faces[offset + corner] = index;
                 }
+                AddTriangles(vertices, indices, faces[offset], faces[offset + 1], faces[offset + 2], faces[offset + 3]);
             }
-            return (vertices, indices);
+            return (vertices, indices.ToArray(), faces);
+        }
+
+        private static void AddTriangles(Vector3[] vertices, List<int> indices, int first, int second, int third, int fourth)
+        {
+            if (fourth < 0)
+            {
+                indices.AddRange(new[] { first, second, third });
+                return;
+            }
+            Vector3 diagonal = vertices[third] - vertices[first];
+            Vector3 firstNormal = Vector3.Cross(vertices[second] - vertices[first], diagonal);
+            Vector3 secondNormal = Vector3.Cross(diagonal, vertices[fourth] - vertices[first]);
+            if (Vector3.Dot(firstNormal, secondNormal) > 0)
+            {
+                indices.AddRange(new[] { first, second, third, first, third, fourth });
+                return;
+            }
+            // This diagonal folds a concave face. Split across the other two corners.
+            indices.AddRange(new[] { first, second, fourth, second, third, fourth });
+        }
+
+        private static Vector3 ReadPoint(JsonNode value)
+        {
+            JsonArray point = RequireArray(value, 3);
+            return new Vector3(ReadCoordinate(point[0]), ReadCoordinate(point[1]), ReadCoordinate(point[2]));
         }
 
         private static Vector3 ReadVector(JsonNode value, Vector3 defaultValue)
@@ -360,8 +742,7 @@ namespace Eidolon.Modeling
             {
                 return defaultValue;
             }
-            JsonArray vector = RequireArray(value, 3);
-            return new Vector3(ReadCoordinate(vector[0]), ReadCoordinate(vector[1]), ReadCoordinate(vector[2]));
+            return ReadPoint(value);
         }
 
         private static Vector3 ReadSize(JsonNode value)

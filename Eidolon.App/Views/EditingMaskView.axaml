@@ -17,7 +17,7 @@
     <Border Grid.Row="1" Background="{DynamicResource WindowBrush}" Padding="16" ClipToBounds="True">
       <Grid>
         <views:TransparencyBackground IsVisible="{Binding HasReferenceImage}" />
-        <views:ReferenceMaskEditor Classes.maskEditing="{Binding ShowEditingMaskEditor}" ImageData="{Binding EditingImageData}" MaskData="{Binding EditingMaskData, Mode=TwoWay}" BrushSize="{Binding EditingBrushSize}" IsErasing="{Binding IsErasingMask}" IsVisible="{Binding HasReferenceImage}" IsHitTestVisible="{Binding ShowEditingMaskEditor}" IsEnabled="{Binding Session.CanEditGenerationInputs}" MinWidth="1" MinHeight="1" />
+        <views:ReferenceMaskEditor Classes.maskEditing="{Binding ShowEditingMaskEditor}" ImageData="{Binding EditingImageData}" MaskData="{Binding EditingMaskData, Mode=TwoWay}" BrushSize="{Binding EditingBrushSize}" IsErasing="{Binding IsErasingMask}" IsVisible="{Binding HasReferenceImage}" IsHitTestVisible="{Binding ShowEditingMaskEditor}" IsEnabled="{Binding Session.CanEditGenerationInputs}" MinWidth="1" MinHeight="1" AutomationProperties.Name="{DynamicResource EidolonText440}" />
         <StackPanel Spacing="12" MaxWidth="300" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasReferenceImage}">
           <Path Data="{StaticResource EidolonIconImage}" Width="32" Height="32" Stretch="Uniform" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5" HorizontalAlignment="Center" />
           <TextBlock Text="{DynamicResource EidolonText459}" Classes="muted" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" />

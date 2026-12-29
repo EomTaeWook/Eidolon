@@ -150,6 +150,11 @@ namespace Eidolon.App.Services
             {
                 title = _strings.GetString("EidolonText777");
             }
+            bool isObj = extension.Equals("obj", StringComparison.OrdinalIgnoreCase);
+            if (isObj == true)
+            {
+                title = _strings.GetString("EidolonText859");
+            }
             using IStorageFile targetFile = await _desktop.MainWindow.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = title,
@@ -191,6 +196,11 @@ namespace Eidolon.App.Services
                     }
                 }
             }
+            if (isObj == true)
+            {
+                await ExportObjAsync(sourcePath, targetPath, targetFile);
+                return;
+            }
             await using Stream sourceStream = File.OpenRead(sourcePath);
             await using Stream targetStream = await targetFile.OpenWriteAsync();
             if (targetStream.CanSeek == true)
@@ -198,6 +208,80 @@ namespace Eidolon.App.Services
                 targetStream.SetLength(0);
             }
             await sourceStream.CopyToAsync(targetStream);
+        }
+
+        private async Task ExportObjAsync(string sourcePath, string targetPath, IStorageFile targetFile)
+        {
+            string missingMaterialMessageKey = string.Empty;
+            string materialFileName = string.Empty;
+            FileInfo sourceMaterial = new FileInfo(Path.ChangeExtension(sourcePath, ".mtl"));
+            bool hasSourceMaterial = false;
+            if (sourceMaterial.Exists == true)
+            {
+                hasSourceMaterial = sourceMaterial.Length > 0;
+            }
+            if (hasSourceMaterial == false)
+            {
+                missingMaterialMessageKey = "EidolonText871";
+            }
+            else if (string.IsNullOrWhiteSpace(targetPath) == true)
+            {
+                missingMaterialMessageKey = "EidolonText872";
+            }
+            else
+            {
+                string targetMaterialPath = FindUnusedMaterialPath(targetPath);
+                sourceMaterial.CopyTo(targetMaterialPath);
+                materialFileName = Path.GetFileName(targetMaterialPath);
+            }
+            await WriteObjAsync(sourcePath, targetFile, materialFileName);
+            if (missingMaterialMessageKey.Length > 0)
+            {
+                // The geometry is saved, but the user must know that its colors are not.
+                throw new InvalidOperationException(_strings.GetString(missingMaterialMessageKey));
+            }
+        }
+
+        private static async Task WriteObjAsync(string sourcePath, IStorageFile targetFile, string materialFileName)
+        {
+            const string materialCommand = "mtllib ";
+            using StreamReader reader = new StreamReader(sourcePath);
+            await using Stream targetStream = await targetFile.OpenWriteAsync();
+            if (targetStream.CanSeek == true)
+            {
+                targetStream.SetLength(0);
+            }
+            await using StreamWriter writer = new StreamWriter(targetStream, new System.Text.UTF8Encoding(false));
+            writer.NewLine = "\n";
+            string line = await reader.ReadLineAsync();
+            while (line != null)
+            {
+                bool isMaterialCommand = line.StartsWith(materialCommand, StringComparison.Ordinal);
+                if (isMaterialCommand == false)
+                {
+                    await writer.WriteLineAsync(line);
+                }
+                else if (materialFileName.Length > 0)
+                {
+                    await writer.WriteLineAsync(materialCommand + materialFileName);
+                }
+                line = await reader.ReadLineAsync();
+            }
+        }
+
+        private static string FindUnusedMaterialPath(string objPath)
+        {
+            // The save dialog confirms the OBJ only, so an existing material file is never replaced.
+            string directory = Path.GetDirectoryName(Path.GetFullPath(objPath));
+            string name = Path.GetFileNameWithoutExtension(objPath).Replace(' ', '_');
+            string materialPath = Path.Combine(directory, name + ".mtl");
+            int number = 2;
+            while (File.Exists(materialPath) == true)
+            {
+                materialPath = Path.Combine(directory, name + "-" + number + ".mtl");
+                number++;
+            }
+            return materialPath;
         }
 
         public Task CopyFileNameAsync(string fileName)

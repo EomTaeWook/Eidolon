@@ -14,8 +14,8 @@
                 <TextBlock Text="{Binding Description}" Classes="muted" FontSize="12" />
               </StackPanel>
               <Panel Grid.Column="2" VerticalAlignment="Top">
-                <Button Content="{Binding InstallCaption}" Command="{Binding InstallCommand}" Classes="primary" IsVisible="{Binding !IsInstalled}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,8" />
-                <Button Content="{DynamicResource EidolonText355}" Command="{Binding DeleteCommand}" Classes="danger" IsVisible="{Binding IsInstalled}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="40" Padding="14,8" />
+                <Button Content="{Binding InstallCaption}" Command="{Binding InstallCommand}" Classes="primary" IsVisible="{Binding !IsInstalled}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,8" AutomationProperties.HelpText="{Binding Name}" />
+                <Button Content="{DynamicResource EidolonText355}" Command="{Binding DeleteCommand}" Classes="danger" IsVisible="{Binding IsInstalled}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="40" Padding="14,8" AutomationProperties.HelpText="{Binding Name}" />
               </Panel>
             </Grid>
           </Border>

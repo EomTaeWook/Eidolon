@@ -66,7 +66,7 @@ The generated woodland image is in the white-background group. Training was not 
 - **Generation and editing**: ComfyUI or Codex, reference images, source-image editing, and transparent backgrounds
 - **Results**: Image and multi-view filters, grouped views with per-direction preview, saved prompts and settings, reuse, export, and selected-image deletion
 - **Multiple views**: Four directions, per-item regeneration and replacement, resume, and PNG, sheet, and coordinate JSON export
-- **3D modeling**: Create from one image or multiple views, edit 3D projects, preview in 3D, set a triangle limit, and save projects or GLB files
+- **3D modeling**: Create from one image or multiple views, improve results with feedback as new versions, edit 3D projects, preview in 3D, set a triangle limit, and save projects, GLB files or quad OBJ files
 - **Models and LoRAs**: safetensors folder scanning, SD 1.5 and SDXL families, compatible LoRA selection, and automatic trigger words
 - **LoRA training**: Automatic dataset preparation, new or continued training, quick settings, cancellation, and estimated time remaining
 - **Jobs**: A shared queue, concurrent Codex image requests, additional requests while running, cancellation, pending-request cleanup, and preserved originals and logs
@@ -102,9 +102,10 @@ The app's **Help** screen provides instructions in both languages. See the [user
 
 1. Sign in to the installed Codex CLI. The modeling engine is built into Eidolon. Modeling uses the GPT agent model saved in the generation settings.
 2. Open **3D Modeling** and select one reference image or multiple views. To change an existing model, open an .eidolon3d project and describe the edit, or choose **Continue editing this model** on a result.
-3. Add the job, inspect the 3D preview and actual triangle count, then save an Eidolon 3D project or GLB file. Edits preserve the original file.
+3. Add the job, inspect the 3D preview and actual triangle count, then save an Eidolon 3D project or GLB file. Choose quads under **Face type** to also save an OBJ with four-sided faces. Edits preserve the original file.
+4. To change a result, describe the fix below it and choose **Apply feedback**. The job reuses the reference images and earlier feedback and saves a new version that you can compare under **Result version**.
 
-To use **Astra render review**, select `gpt-6.3-astra` explicitly in generation settings. Eidolon compares six views and keeps improvements across up to two revisions. A job can make up to five Codex calls including the draft, which can increase runtime and token usage.
+To use **Astra render review**, select `gpt-6.3-astra` explicitly in generation settings. Eidolon compares six views and keeps improvements across up to two revisions. A job can make up to five Codex calls including the draft, which can increase runtime and token usage. The draft appears before the review ends, and **Automatic review** lets you reduce or turn off the revisions.
 
 **Modeling notes (`ModelingNotes`)**: Save techniques you want to reuse as Markdown. If the installation path under **Settings > Engine** is `D:\AI`, place a UTF-8 `.md` file directly in `D:\AI\ModelingNotes`, for example `surface-details.md`. You might write, “Fit the eyes and mouth to the head surface, and check from the side that they don't float.” The app and MCP read your notes when the next job starts. You write and maintain the notes yourself.
 

@@ -187,7 +187,7 @@ namespace Eidolon.App.Views
             {
                 return;
             }
-            int columns = Math.Max(2, (int)(scrollViewer.Viewport.Width / MinimumCardWidth));
+            int columns = Math.Max(1, (int)(scrollViewer.Viewport.Width / MinimumCardWidth));
             if (columns != _galleryColumns)
             {
                 _galleryColumns = columns;

@@ -164,6 +164,7 @@ namespace Eidolon.App.Views
                     return;
                 }
             }
+            bool isFirstModel = _activeModelPath.Length == 0;
             CancelModelLoad();
             EndDrag();
             _pendingVertices = null;
@@ -175,7 +176,11 @@ namespace Eidolon.App.Views
                 RequestNextFrameRendering();
                 return;
             }
-            ResetCamera();
+            if (isFirstModel == true)
+            {
+                // Switching between versions keeps the angle so they can be compared.
+                ResetCamera();
+            }
             CancellationTokenSource request = new CancellationTokenSource();
             Task graphicsReady = _graphicsReady.Task;
             Task previousLoad = _modelLoadTask;

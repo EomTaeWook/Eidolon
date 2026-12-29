@@ -96,7 +96,7 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:TrainingStepItem">
-          <Button Classes="trainingStep" Classes.current="{Binding IsCurrent}" Command="{Binding SelectCommand}" IsEnabled="{Binding IsAvailable}" ToolTip.Tip="{Binding Title}">
+          <Button Classes="trainingStep" Classes.current="{Binding IsCurrent}" Command="{Binding SelectCommand}" IsEnabled="{Binding IsAvailable}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
             <Grid ColumnDefinitions="24,*" ColumnSpacing="8" VerticalAlignment="Center">
               <Border Width="24" Height="24" CornerRadius="6" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Number}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -132,7 +132,7 @@
                           <TextBlock Grid.Column="1" Text="{Binding CountCaption}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
                         </Grid>
                         <WrapPanel Orientation="Horizontal">
-                          <Button Classes="trainingAdd" Classes.primary="{Binding !HasImages}" Command="{Binding AddImagesCommand}" Margin="0,0,6,4">
+                          <Button Classes="trainingAdd" Classes.primary="{Binding !HasImages}" Command="{Binding AddImagesCommand}" Margin="0,0,6,4" AutomationProperties.Name="{DynamicResource EidolonText463}">
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                               <Path Data="{StaticResource EidolonIconImage}" Width="16" Height="16" Stretch="Uniform" Stroke="{ReflectionBinding $parent[Button].Foreground}" StrokeThickness="1.5" VerticalAlignment="Center" />
                               <TextBlock Text="{DynamicResource EidolonText463}" VerticalAlignment="Center" />
@@ -153,14 +153,14 @@
                                     <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
                                   </Border>
                                   <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}" FontSize="12" />
-                                  <Button Classes="trainingSecondary" Content="{DynamicResource EidolonText443}" Command="{ReflectionBinding $parent[ItemsControl].DataContext.RemoveImageCommand}" CommandParameter="{Binding}" FontWeight="Normal" Padding="6,4" MinHeight="28" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                  <Button Classes="trainingSecondary" Content="{DynamicResource EidolonText443}" Command="{ReflectionBinding $parent[ItemsControl].DataContext.RemoveImageCommand}" CommandParameter="{Binding}" FontWeight="Normal" Padding="6,4" MinHeight="28" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.HelpText="{Binding FileName}" />
                                 </StackPanel>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
                         </ScrollViewer>
                         <TextBlock Text="{DynamicResource EidolonText467}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasImages}" />
-                        <ProgressBar Height="3" IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+                        <ProgressBar Height="3" IsIndeterminate="True" IsVisible="{Binding IsLoading}" AutomationProperties.Name="{Binding Label}" />
                       </StackPanel>
                     </Border>
                   </DataTemplate>
@@ -172,17 +172,17 @@
               <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
                 <StackPanel Spacing="6">
                   <TextBlock Text="{DynamicResource EidolonText143}" Classes="label" FontSize="13" Margin="0" TextWrapping="Wrap" />
-                  <TextBox Text="{Binding TrainingName}" PlaceholderText="{DynamicResource EidolonText144}" MinHeight="38" />
+                  <TextBox Text="{Binding TrainingName}" PlaceholderText="{DynamicResource EidolonText144}" MinHeight="38" AutomationProperties.Name="{DynamicResource EidolonText143}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="6">
                   <TextBlock Text="{DynamicResource EidolonText145}" Classes="label" FontSize="13" Margin="0" TextWrapping="Wrap" />
-                  <TextBox Text="{Binding TrainingTrigger}" PlaceholderText="{DynamicResource EidolonText146}" ToolTip.Tip="{DynamicResource EidolonText337}" MinHeight="38" />
+                  <TextBox Text="{Binding TrainingTrigger}" PlaceholderText="{DynamicResource EidolonText146}" ToolTip.Tip="{DynamicResource EidolonText337}" MinHeight="38" AutomationProperties.Name="{DynamicResource EidolonText145}" />
                 </StackPanel>
               </Grid>
               <TextBlock Text="{DynamicResource EidolonText493}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
               <StackPanel Spacing="6">
                 <TextBlock Text="{DynamicResource EidolonText147}" Classes="label" FontSize="13" Margin="0" TextWrapping="Wrap" />
-                <TextBox Text="{Binding TrainingDescription}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="76" MaxHeight="144" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{DynamicResource EidolonText148}" />
+                <TextBox Text="{Binding TrainingDescription}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="76" MaxHeight="144" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{DynamicResource EidolonText148}" AutomationProperties.Name="{DynamicResource EidolonText147}" />
                 <TextBlock Text="{DynamicResource EidolonText494}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
               </StackPanel>
             </StackPanel>
@@ -197,7 +197,7 @@
               <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsEnabled="{Binding CanEditTrainingInputs}">
                 <StackPanel Spacing="6">
                   <TextBlock Text="{DynamicResource EidolonText139}" Classes="label" FontSize="13" Margin="0" TextWrapping="Wrap" />
-                  <ComboBox ItemsSource="{Binding Assets.Models}" SelectedItem="{Binding Assets.SelectedModel}" MinHeight="38" HorizontalAlignment="Stretch">
+                  <ComboBox ItemsSource="{Binding Assets.Models}" SelectedItem="{Binding Assets.SelectedModel}" MinHeight="38" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource EidolonText139}">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:AssetItem"><TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                     </ComboBox.ItemTemplate>
@@ -207,12 +207,12 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="6">
                   <TextBlock Text="{DynamicResource EidolonText335}" Classes="label" FontSize="13" Margin="0" TextWrapping="Wrap" />
-                  <NumericUpDown Value="{Binding TrainingSteps, Mode=TwoWay}" Minimum="{Binding MinimumTrainingSteps}" Maximum="{Binding MaximumTrainingSteps}" Increment="100" FormatString="0" MinHeight="38" />
+                  <NumericUpDown Value="{Binding TrainingSteps, Mode=TwoWay}" Minimum="{Binding MinimumTrainingSteps}" Maximum="{Binding MaximumTrainingSteps}" Increment="100" FormatString="0" MinHeight="38" AutomationProperties.Name="{DynamicResource EidolonText335}" />
                   <Grid ColumnDefinitions="*,8,*">
-                    <Button Command="{Binding QuickTrainingCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="38" Padding="10,8" FontSize="13">
+                    <Button Command="{Binding QuickTrainingCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="38" Padding="10,8" FontSize="13" AutomationProperties.Name="{DynamicResource EidolonText326}">
                       <TextBlock Text="{DynamicResource EidolonText326}" TextWrapping="Wrap" TextAlignment="Center" />
                     </Button>
-                    <Button Grid.Column="2" Command="{Binding StandardTrainingCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="38" Padding="10,8" FontSize="13">
+                    <Button Grid.Column="2" Command="{Binding StandardTrainingCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="38" Padding="10,8" FontSize="13" AutomationProperties.Name="{DynamicResource EidolonText336}">
                       <TextBlock Text="{DynamicResource EidolonText336}" TextWrapping="Wrap" TextAlignment="Center" />
                     </Button>
                   </Grid>
@@ -223,7 +223,7 @@
               <Expander Header="{DynamicResource EidolonText508}" HorizontalContentAlignment="Stretch" IsEnabled="{Binding CanEditTrainingInputs}">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                   <CheckBox IsChecked="{Binding ContinueTraining}" Content="{DynamicResource EidolonText259}" />
-                  <ComboBox ItemsSource="{Binding Assets.Loras}" SelectedItem="{Binding SelectedResumeLora}" IsVisible="{Binding ContinueTraining}" MinHeight="38" HorizontalAlignment="Stretch">
+                  <ComboBox ItemsSource="{Binding Assets.Loras}" SelectedItem="{Binding SelectedResumeLora}" IsVisible="{Binding ContinueTraining}" MinHeight="38" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource EidolonText848}">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:AssetItem"><TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                     </ComboBox.ItemTemplate>

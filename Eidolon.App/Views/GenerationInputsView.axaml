@@ -35,7 +35,7 @@
     <StackPanel Spacing="12">
       <StackPanel Spacing="8" IsEnabled="{Binding Session.CanEditGenerationInputs}" IsVisible="{Binding Navigation.IsGenerationView}">
         <TextBlock Text="{DynamicResource EidolonText112}" FontSize="14" FontWeight="SemiBold" MinHeight="32" VerticalAlignment="Center" />
-        <TextBox Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{DynamicResource EidolonText114}" />
+        <TextBox Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" Height="80" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{DynamicResource EidolonText114}" AutomationProperties.Name="{DynamicResource EidolonText112}" />
       </StackPanel>
       <views:EditingInputsView IsVisible="{Binding Navigation.IsEditingView}" />
       <Grid ColumnDefinitions="*,Auto" MinHeight="42">
@@ -49,9 +49,9 @@
           <Border IsVisible="{Binding Navigation.IsEditingView}">
             <TextBlock Text="{DynamicResource EidolonText459}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasReferenceImage}" />
           </Border>
-          <SelectableTextBlock Text="{Binding QueuedGenerationSeedCaption}" IsVisible="{Binding HasQueuedGenerationSeed}" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" />
+          <SelectableTextBlock Text="{Binding QueuedGenerationSeedCaption}" IsVisible="{Binding HasQueuedGenerationSeed}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Classes="primary" Command="{Binding GenerationSubmitCommand}" MinWidth="160" Height="42" CornerRadius="8" FontSize="14" HorizontalAlignment="Right" HorizontalContentAlignment="Center" ToolTip.Tip="{DynamicResource EidolonText248}">
+        <Button Grid.Column="1" Classes="primary" Command="{Binding GenerationSubmitCommand}" MinWidth="160" Height="42" CornerRadius="8" FontSize="14" HorizontalAlignment="Right" HorizontalContentAlignment="Center" ToolTip.Tip="{DynamicResource EidolonText248}" AutomationProperties.Name="{Binding GenerationActionCaption}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Data="{StaticResource EidolonIconPlay}" Width="16" Height="16" Stretch="Uniform" Stroke="{ReflectionBinding $parent[Button].Foreground}" StrokeThickness="1.7" VerticalAlignment="Center" />
             <TextBlock Text="{Binding GenerationActionCaption}" VerticalAlignment="Center" />
