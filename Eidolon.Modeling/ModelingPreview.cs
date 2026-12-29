@@ -1,15 +1,16 @@
-using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Numerics;
 
 namespace Eidolon.Modeling
 {
     internal static class ModelingPreview
     {
-        private const int Size = 384;
+        private const int Size = 512;
+        private const int Samples = 2;
+        private const int SampledSize = Size * Samples;
 
-        public static void Write(string path, IReadOnlyList<ModelingMesh> meshes, Vector3 direction, Vector3 up, CancellationToken token)
+        public static void Write(string path, ModelingAssembly assembly, Vector3 direction, Vector3 up, CancellationToken token)
         {
+            IReadOnlyList<ModelingMesh> meshes = assembly.Meshes;
             Vector3 towardCamera = Vector3.Normalize(direction);
             Vector3 right = Vector3.Normalize(Vector3.Cross(up, towardCamera));
             Vector3 vertical = Vector3.Cross(towardCamera, right);
@@ -31,11 +32,12 @@ namespace Eidolon.Modeling
             }
             Vector3 center = (minimum + maximum) / 2;
             Vector3 span = maximum - minimum;
-            float scale = (Size * 0.86f) / MathF.Max(span.X, span.Y);
+            float scale = (SampledSize * 0.86f) / MathF.Max(span.X, span.Y);
             Vector3 light = Vector3.Normalize(towardCamera - 0.45f * right + 0.75f * vertical);
-            float[] depth = new float[Size * Size];
+            Vector3 halfway = Vector3.Normalize(light + towardCamera);
+            float[] depth = new float[SampledSize * SampledSize];
             Array.Fill(depth, float.NegativeInfinity);
-            byte[] pixels = new byte[Size * (1 + Size * 4)];
+            byte[] pixels = new byte[SampledSize * SampledSize * 4];
             for (int meshIndex = 0; meshIndex < meshes.Count; meshIndex++)
             {
                 ModelingMesh mesh = meshes[meshIndex];
@@ -43,55 +45,39 @@ namespace Eidolon.Modeling
                 for (int index = 0; index < points.Length; index++)
                 {
                     Vector3 relative = points[index] - center;
-                    points[index] = new Vector3(Size / 2f + relative.X * scale, Size / 2f - relative.Y * scale, relative.Z);
+                    points[index] = new Vector3(SampledSize / 2f + relative.X * scale, SampledSize / 2f - relative.Y * scale, relative.Z);
                 }
-                for (int index = 0; index < mesh.Indices.Length; index += 3)
+                for (int triangle = 0; triangle < mesh.Indices.Length; triangle += 3)
                 {
-                    if (index % 1536 == 0)
+                    if (triangle % 1536 == 0)
                     {
                         token.ThrowIfCancellationRequested();
                     }
-                    int first = mesh.Indices[index];
-                    int second = mesh.Indices[index + 1];
-                    int third = mesh.Indices[index + 2];
-                    Vector3 normal = Vector3.Normalize(Vector3.Cross(mesh.Vertices[second] - mesh.Vertices[first], mesh.Vertices[third] - mesh.Vertices[first]));
-                    Vector3 shading = new(Vector3.Dot(normal, light));
-                    if (mesh.Normals.Length > 0)
-                    {
-                        shading = new Vector3(Vector3.Dot(mesh.Normals[first], light), Vector3.Dot(mesh.Normals[second], light), Vector3.Dot(mesh.Normals[third], light));
-                    }
-                    Rasterize(points[first], points[second], points[third], mesh.Color, shading, depth, pixels);
+                    Rasterize(mesh, assembly.Texture, triangle, points, light, halfway, depth, pixels);
                 }
             }
             using FileStream output = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
-            Span<byte> header = stackalloc byte[13];
-            header.Clear();
-            BinaryPrimitives.WriteInt32BigEndian(header, Size);
-            BinaryPrimitives.WriteInt32BigEndian(header[4..], Size);
-            header[8] = 8;
-            header[9] = 6;
-            WriteChunk(output, "IHDR"u8, header);
-            using MemoryStream compressed = new();
-            using (ZLibStream compressor = new(compressed, CompressionLevel.Fastest, true))
-            {
-                compressor.Write(pixels);
-            }
-            WriteChunk(output, "IDAT"u8, compressed.GetBuffer().AsSpan(0, (int)compressed.Length));
-            WriteChunk(output, "IEND"u8, ReadOnlySpan<byte>.Empty);
+            ModelingPng.Write(output, Size, 4, Shrink(pixels));
         }
 
-        private static void Rasterize(Vector3 first, Vector3 second, Vector3 third, Vector3 color, Vector3 shading, float[] depth, byte[] pixels)
+        private static void Rasterize(ModelingMesh mesh, ModelingTexture texture, int triangle, Vector3[] points, Vector3 light, Vector3 halfway, float[] depth, byte[] pixels)
         {
+            int firstVertex = mesh.Indices[triangle];
+            int secondVertex = mesh.Indices[triangle + 1];
+            int thirdVertex = mesh.Indices[triangle + 2];
+            Vector3 first = points[firstVertex];
+            Vector3 second = points[secondVertex];
+            Vector3 third = points[thirdVertex];
             float area = Edge(first, second, third.X, third.Y);
             if (MathF.Abs(area) < 0.00001f)
             {
                 return;
             }
+            Vector3 faceNormal = Vector3.Normalize(Vector3.Cross(mesh.Vertices[secondVertex] - mesh.Vertices[firstVertex], mesh.Vertices[thirdVertex] - mesh.Vertices[firstVertex]));
             int left = Math.Max(0, (int)MathF.Floor(MathF.Min(first.X, MathF.Min(second.X, third.X))));
-            int right = Math.Min(Size - 1, (int)MathF.Ceiling(MathF.Max(first.X, MathF.Max(second.X, third.X))));
+            int right = Math.Min(SampledSize - 1, (int)MathF.Ceiling(MathF.Max(first.X, MathF.Max(second.X, third.X))));
             int top = Math.Max(0, (int)MathF.Floor(MathF.Min(first.Y, MathF.Min(second.Y, third.Y))));
-            int bottom = Math.Min(Size - 1, (int)MathF.Ceiling(MathF.Max(first.Y, MathF.Max(second.Y, third.Y))));
+            int bottom = Math.Min(SampledSize - 1, (int)MathF.Ceiling(MathF.Max(first.Y, MathF.Max(second.Y, third.Y))));
             for (int row = top; row <= bottom; row++)
             {
                 for (int column = left; column <= right; column++)
@@ -111,52 +97,122 @@ namespace Eidolon.Modeling
                     {
                         continue;
                     }
-                    int pixel = row * Size + column;
+                    int pixel = row * SampledSize + column;
                     float level = first.Z * firstWeight + second.Z * secondWeight + third.Z * thirdWeight;
                     if (level <= depth[pixel])
                     {
                         continue;
                     }
                     depth[pixel] = level;
-                    float intensity = 0.55f + 0.45f * Math.Clamp(Vector3.Dot(shading, new Vector3(firstWeight, secondWeight, thirdWeight)), 0, 1);
-                    int position = pixel * 4 + row + 1;
-                    pixels[position] = (byte)(255 * intensity * color.X);
-                    pixels[position + 1] = (byte)(255 * intensity * color.Y);
-                    pixels[position + 2] = (byte)(255 * intensity * color.Z);
+                    Vector3 normal = faceNormal;
+                    if (mesh.Normals.Length > 0)
+                    {
+                        Vector3 blended = mesh.Normals[firstVertex] * firstWeight + mesh.Normals[secondVertex] * secondWeight + mesh.Normals[thirdVertex] * thirdWeight;
+                        if (blended.LengthSquared() > 0)
+                        {
+                            normal = Vector3.Normalize(blended);
+                        }
+                    }
+                    Vector3 color = mesh.Color;
+                    if (mesh.TextureCoordinates.Length > 0)
+                    {
+                        Vector2 place = mesh.TextureCoordinates[mesh.TextureIndices[triangle]] * firstWeight + mesh.TextureCoordinates[mesh.TextureIndices[triangle + 1]] * secondWeight + mesh.TextureCoordinates[mesh.TextureIndices[triangle + 2]] * thirdWeight;
+                        color = ReadTexture(texture, place);
+                    }
+                    color = Shade(color, mesh.Gloss, mesh.IsMetal, Vector3.Dot(normal, light), Vector3.Dot(normal, halfway));
+                    int position = pixel * 4;
+                    pixels[position] = (byte)(255 * color.X);
+                    pixels[position + 1] = (byte)(255 * color.Y);
+                    pixels[position + 2] = (byte)(255 * color.Z);
                     pixels[position + 3] = 255;
                 }
             }
         }
 
+        private static Vector3 Shade(Vector3 color, float gloss, bool isMetal, float facing, float highlight)
+        {
+            // Let the light wrap around so that surfaces turned away from it still show their form.
+            float wrapped = Math.Clamp(facing * 0.5f + 0.5f, 0, 1);
+            Vector3 shaded = color * (0.55f + 0.45f * wrapped * MathF.Sqrt(wrapped));
+            // The default finish stays matte so that colors remain comparable with the references.
+            float strength = MathF.Max(0, gloss - ModelingMesh.DefaultGloss) / (1 - ModelingMesh.DefaultGloss);
+            if (strength <= 0)
+            {
+                return shaded;
+            }
+            // The 3D view of the app shades with the same formula.
+            float exponent = 8 * MathF.Pow(16, strength);
+            float amount = 0.6f * strength * MathF.Pow(Math.Clamp(highlight, 0, 1), exponent);
+            Vector3 reflected = Vector3.One;
+            if (isMetal == true)
+            {
+                reflected = Vector3.Lerp(color, Vector3.One, 0.5f);
+                shaded *= 1 - 0.25f * strength;
+                amount = MathF.Min(1, amount * 1.5f + 0.4f * strength * MathF.Pow(Math.Clamp(highlight, 0, 1), 4));
+            }
+            return Vector3.Clamp(Vector3.Lerp(shaded, reflected, amount), Vector3.Zero, Vector3.One);
+        }
+
+        private static Vector3 ReadTexture(ModelingTexture texture, Vector2 place)
+        {
+            float x = Math.Clamp(place.X * texture.Size - 0.5f, 0, texture.Size - 1);
+            float y = Math.Clamp(place.Y * texture.Size - 0.5f, 0, texture.Size - 1);
+            int left = (int)x;
+            int top = (int)y;
+            int right = Math.Min(left + 1, texture.Size - 1);
+            int bottom = Math.Min(top + 1, texture.Size - 1);
+            Vector3 upper = Vector3.Lerp(ReadTexel(texture, left, top), ReadTexel(texture, right, top), x - left);
+            Vector3 lower = Vector3.Lerp(ReadTexel(texture, left, bottom), ReadTexel(texture, right, bottom), x - left);
+            return Vector3.Lerp(upper, lower, y - top);
+        }
+
+        private static Vector3 ReadTexel(ModelingTexture texture, int column, int row)
+        {
+            int position = (row * texture.Size + column) * 3;
+            return new Vector3(texture.Pixels[position], texture.Pixels[position + 1], texture.Pixels[position + 2]) / 255;
+        }
+
+        private static byte[] Shrink(byte[] sampled)
+        {
+            // Average the samples of each pixel. Uncovered samples only lower its opacity.
+            byte[] pixels = new byte[Size * Size * 4];
+            for (int row = 0; row < Size; row++)
+            {
+                for (int column = 0; column < Size; column++)
+                {
+                    int red = 0;
+                    int green = 0;
+                    int blue = 0;
+                    int count = 0;
+                    for (int sample = 0; sample < Samples * Samples; sample++)
+                    {
+                        int position = ((row * Samples + sample / Samples) * SampledSize + column * Samples + sample % Samples) * 4;
+                        if (sampled[position + 3] == 0)
+                        {
+                            continue;
+                        }
+                        red += sampled[position];
+                        green += sampled[position + 1];
+                        blue += sampled[position + 2];
+                        count++;
+                    }
+                    if (count == 0)
+                    {
+                        continue;
+                    }
+                    int pixel = (row * Size + column) * 4;
+                    pixels[pixel] = (byte)(red / count);
+                    pixels[pixel + 1] = (byte)(green / count);
+                    pixels[pixel + 2] = (byte)(blue / count);
+                    pixels[pixel + 3] = (byte)(255 * count / (Samples * Samples));
+                }
+            }
+            return pixels;
+        }
+
         private static float Edge(Vector3 first, Vector3 second, float x, float y)
         {
             return (second.X - first.X) * (y - first.Y) - (second.Y - first.Y) * (x - first.X);
-        }
-
-        private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
-        {
-            Span<byte> number = stackalloc byte[4];
-            BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
-            output.Write(number);
-            output.Write(type);
-            output.Write(data);
-            uint crc = AddCrc(AddCrc(uint.MaxValue, type), data);
-            BinaryPrimitives.WriteUInt32BigEndian(number, ~crc);
-            output.Write(number);
-        }
-
-        private static uint AddCrc(uint crc, ReadOnlySpan<byte> data)
-        {
-            foreach (byte value in data)
-            {
-                crc ^= value;
-                for (int bit = 0; bit < 8; bit++)
-                {
-                    uint mask = 0u - (crc & 1u);
-                    crc = (crc >> 1) ^ (0xedb88320u & mask);
-                }
-            }
-            return crc;
         }
     }
 }

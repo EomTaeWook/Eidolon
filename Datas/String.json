@@ -8048,14 +8048,14 @@
   {
     "Id": 3950,
     "Name": "EidolonText871",
-    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uACB0\uACFC \uD3F4\uB354\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC774 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.",
-    "Eng": "The OBJ was saved without colors because the material file (.mtl) is missing from the result folder."
+    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uACB0\uACFC \uD3F4\uB354\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC774\uB098 \uBB34\uB2AC \uADF8\uB9BC(.png)\uC774 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.",
+    "Eng": "The OBJ was saved without colors because the material file (.mtl) or the markings image (.png) is missing from the result folder."
   },
   {
     "Id": 3951,
     "Name": "EidolonText872",
-    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uC120\uD0DD\uD55C \uC704\uCE58\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC744 \uD568\uAED8 \uC800\uC7A5\uD560 \uC218 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uBE60\uC84C\uC2B5\uB2C8\uB2E4. \uC774 \uCEF4\uD4E8\uD130\uC758 \uD3F4\uB354\uB97C \uC120\uD0DD\uD574 \uB2E4\uC2DC \uC800\uC7A5\uD558\uC138\uC694.",
-    "Eng": "The OBJ was saved without colors because the material file (.mtl) cannot be placed at the selected location. Save it again to a folder on this computer."
+    "Kor": "OBJ\uB294 \uC800\uC7A5\uD588\uC9C0\uB9CC \uC120\uD0DD\uD55C \uC704\uCE58\uC5D0 \uC7AC\uC9C8 \uD30C\uC77C(.mtl)\uC774\uB098 \uBB34\uB2AC \uADF8\uB9BC(.png)\uC744 \uD568\uAED8 \uC800\uC7A5\uD560 \uC218 \uC5C6\uC5B4 \uC0C9\uC0C1\uC740 \uBE60\uC84C\uC2B5\uB2C8\uB2E4. \uC774 \uCEF4\uD4E8\uD130\uC758 \uD3F4\uB354\uB97C \uC120\uD0DD\uD574 \uB2E4\uC2DC \uC800\uC7A5\uD558\uC138\uC694.",
+    "Eng": "The OBJ was saved without colors because the material file (.mtl) or the markings image (.png) cannot be placed at the selected location. Save it again to a folder on this computer."
   },
   {
     "Id": 3952,

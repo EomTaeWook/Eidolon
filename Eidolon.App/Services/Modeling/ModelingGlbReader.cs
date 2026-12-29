@@ -1,12 +1,16 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
+using Eidolon.App.Models.Modeling;
+using SkiaSharp;
 
 namespace Eidolon.App.Services.Modeling
 {
     internal static class ModelingGlbReader
     {
-        internal const int VertexComponentCount = 9;
+        // Position, normal, color, gloss, metal, textured and texture coordinate.
+        internal const int VertexComponentCount = 14;
+        private const int MaximumTextureSize = 4096;
         private const int MaximumFileBytes = 128 * 1024 * 1024;
         private const int MaximumJsonBytes = 8 * 1024 * 1024;
         private const int MaximumDrawVertices = 3_000_000;
@@ -21,7 +25,7 @@ namespace Eidolon.App.Services.Modeling
         private const int UnsignedInt = 5125;
         private const int Float = 5126;
 
-        internal static float[] Read(string modelPath, CancellationToken cancellationToken)
+        internal static ModelingGlbScene Read(string modelPath, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Path.IsPathFullyQualified(modelPath) == false)
@@ -143,7 +147,7 @@ namespace Eidolon.App.Services.Modeling
             return data;
         }
 
-        private static float[] ReadScene(JsonElement root, byte[] binary, CancellationToken cancellationToken)
+        private static ModelingGlbScene ReadScene(JsonElement root, byte[] binary, CancellationToken cancellationToken)
         {
             if (root.GetProperty("asset").GetProperty("version").GetString() != "2.0")
             {
@@ -197,6 +201,12 @@ namespace Eidolon.App.Services.Modeling
             {
                 throw new InvalidDataException("The active GLB scene contains no triangles.");
             }
+            int textureIndex = FindTexture(primitives.Select(entry => entry.Primitive), materials);
+            (int Width, int Height, byte[] Pixels) texture = ReadTexture(root, textureIndex, bufferViews, binary, bufferLength);
+            if (texture.Pixels.Length == 0)
+            {
+                textureIndex = -1;
+            }
             float[] vertices = new float[drawVertexCount * VertexComponentCount];
             Vector3 minimum = new Vector3(float.PositiveInfinity);
             Vector3 maximum = new Vector3(float.NegativeInfinity);
@@ -204,10 +214,10 @@ namespace Eidolon.App.Services.Modeling
             foreach (var entry in primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                CopyPrimitive(entry.Primitive, entry.Transform, entry.VertexCount, materials, accessors, bufferViews, binary, bufferLength, vertices, ref outputOffset, ref minimum, ref maximum, cancellationToken);
+                CopyPrimitive(entry.Primitive, entry.Transform, entry.VertexCount, materials, textureIndex, accessors, bufferViews, binary, bufferLength, vertices, ref outputOffset, ref minimum, ref maximum, cancellationToken);
             }
             FitBounds(vertices, minimum, maximum, cancellationToken);
-            return vertices;
+            return new ModelingGlbScene(vertices, texture.Width, texture.Height, texture.Pixels);
 
             void VisitNode(int nodeIndex, Matrix4x4 parentTransform, int depth)
             {
@@ -278,6 +288,75 @@ namespace Eidolon.App.Services.Modeling
             }
         }
 
+        private static int FindTexture(IEnumerable<JsonElement> primitives, JsonElement materials)
+        {
+            foreach (JsonElement primitive in primitives)
+            {
+                int index = ReadTextureIndex(primitive, materials);
+                if (index >= 0)
+                {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
+        private static int ReadTextureIndex(JsonElement primitive, JsonElement materials)
+        {
+            if (TryReadSurface(primitive, materials, out JsonElement surface) == false)
+            {
+                return -1;
+            }
+            if (surface.TryGetProperty("baseColorTexture", out JsonElement texture) == false)
+            {
+                return -1;
+            }
+            if (ReadOptionalInt(texture, "texCoord", 0) != 0)
+            {
+                return -1;
+            }
+            return texture.GetProperty("index").GetInt32();
+        }
+
+        private static (int Width, int Height, byte[] Pixels) ReadTexture(JsonElement root, int textureIndex, JsonElement bufferViews, byte[] binary, int bufferLength)
+        {
+            // Show the model in its base colors when its texture is stored in a form that this viewer does not read.
+            (int, int, byte[]) none = (0, 0, Array.Empty<byte>());
+            if (textureIndex < 0)
+            {
+                return none;
+            }
+            JsonElement texture = ReadArrayItem(ReadArray(root, "textures", MaximumSceneEntries), textureIndex);
+            if (texture.TryGetProperty("source", out JsonElement source) == false)
+            {
+                return none;
+            }
+            JsonElement image = ReadArrayItem(ReadArray(root, "images", MaximumSceneEntries), source.GetInt32());
+            if (image.TryGetProperty("bufferView", out JsonElement viewIndex) == false)
+            {
+                return none;
+            }
+            JsonElement view = ReadArrayItem(bufferViews, viewIndex.GetInt32());
+            (int offset, int length) = ReadViewRange(view, bufferLength);
+            using SKData data = SKData.CreateCopy(binary.AsSpan(offset, length));
+            using SKCodec codec = SKCodec.Create(data);
+            if (codec == null)
+            {
+                return none;
+            }
+            if (Math.Max(codec.Info.Width, codec.Info.Height) > MaximumTextureSize)
+            {
+                return none;
+            }
+            SKImageInfo format = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            using SKBitmap bitmap = SKBitmap.Decode(codec, format);
+            if (bitmap == null)
+            {
+                return none;
+            }
+            return (bitmap.Width, bitmap.Height, bitmap.Bytes);
+        }
+
         private static Matrix4x4 ReadTransform(JsonElement node)
         {
             if (node.TryGetProperty("matrix", out JsonElement matrix) == true)
@@ -331,7 +410,7 @@ namespace Eidolon.App.Services.Modeling
             return new Vector3(values[0], values[1], values[2]);
         }
 
-        private static void CopyPrimitive(JsonElement primitive, Matrix4x4 transform, int vertexCount, JsonElement materials, JsonElement accessors, JsonElement bufferViews, byte[] binary, int bufferLength, float[] vertices, ref int outputOffset, ref Vector3 minimum, ref Vector3 maximum, CancellationToken cancellationToken)
+        private static void CopyPrimitive(JsonElement primitive, Matrix4x4 transform, int vertexCount, JsonElement materials, int textureIndex, JsonElement accessors, JsonElement bufferViews, byte[] binary, int bufferLength, float[] vertices, ref int outputOffset, ref Vector3 minimum, ref Vector3 maximum, CancellationToken cancellationToken)
         {
             JsonElement attributes = primitive.GetProperty("attributes");
             var positions = ReadAccessor(accessors, bufferViews, attributes.GetProperty("POSITION").GetInt32(), "VEC3", 3, bufferLength);
@@ -352,6 +431,14 @@ namespace Eidolon.App.Services.Modeling
                     throw new InvalidDataException("GLB position and normal counts differ.");
                 }
             }
+            (int Offset, int Stride, int Count, int ComponentType) coordinates = default;
+            if (textureIndex >= 0)
+            {
+                if (ReadTextureIndex(primitive, materials) == textureIndex)
+                {
+                    coordinates = ReadTextureCoordinates(attributes, accessors, bufferViews, bufferLength, positions.Count);
+                }
+            }
             (int Offset, int Stride, int Count, int ComponentType) indices = default;
             if (primitive.TryGetProperty("indices", out JsonElement indexAccessor) == true)
             {
@@ -369,6 +456,7 @@ namespace Eidolon.App.Services.Modeling
             Matrix4x4 normalTransform = Matrix4x4.Transpose(inverse);
             bool mirrored = transform.GetDeterminant() < 0;
             Vector3 color = ReadMaterialColor(primitive, materials);
+            (float gloss, float metal) = ReadMaterialFinish(primitive, materials);
             Span<int> triangleIndices = stackalloc int[3];
             Span<Vector3> trianglePositions = stackalloc Vector3[3];
             for (int triangle = 0; triangle < vertexCount; triangle += 3)
@@ -431,8 +519,36 @@ namespace Eidolon.App.Services.Modeling
                     vertices[outputOffset++] = color.X;
                     vertices[outputOffset++] = color.Y;
                     vertices[outputOffset++] = color.Z;
+                    vertices[outputOffset++] = gloss;
+                    vertices[outputOffset++] = metal;
+                    Vector3 texel = Vector3.Zero;
+                    if (coordinates.Count > 0)
+                    {
+                        texel = ReadCoordinate(binary, coordinates.Offset + triangleIndices[corner] * coordinates.Stride);
+                    }
+                    vertices[outputOffset++] = texel.Z;
+                    vertices[outputOffset++] = texel.X;
+                    vertices[outputOffset++] = texel.Y;
                 }
             }
+        }
+
+        private static (int Offset, int Stride, int Count, int ComponentType) ReadTextureCoordinates(JsonElement attributes, JsonElement accessors, JsonElement bufferViews, int bufferLength, int vertexCount)
+        {
+            if (attributes.TryGetProperty("TEXCOORD_0", out JsonElement index) == false)
+            {
+                return default;
+            }
+            if (ReadArrayItem(accessors, index.GetInt32()).GetProperty("componentType").GetInt32() != Float)
+            {
+                return default;
+            }
+            var coordinates = ReadAccessor(accessors, bufferViews, index.GetInt32(), "VEC2", 2, bufferLength);
+            if (coordinates.Count != vertexCount)
+            {
+                throw new InvalidDataException("GLB position and texture coordinate counts differ.");
+            }
+            return coordinates;
         }
 
         private static (int Offset, int Stride, int Count, int ComponentType) ReadAccessor(JsonElement accessors, JsonElement bufferViews, int index, string elementType, int components, int bufferLength)
@@ -471,24 +587,7 @@ namespace Eidolon.App.Services.Modeling
             {
                 throw new NotSupportedException("Only the embedded GLB buffer is supported.");
             }
-            int viewOffset = ReadOptionalInt(view, "byteOffset", 0);
-            int viewLength = view.GetProperty("byteLength").GetInt32();
-            if (viewOffset < 0)
-            {
-                throw new InvalidDataException("A GLB buffer view has a negative offset.");
-            }
-            if (viewOffset > bufferLength)
-            {
-                throw new InvalidDataException("A GLB buffer view starts beyond the embedded buffer.");
-            }
-            if (viewLength <= 0)
-            {
-                throw new InvalidDataException("A GLB buffer view has an invalid length.");
-            }
-            if (viewLength > bufferLength - viewOffset)
-            {
-                throw new InvalidDataException("A GLB buffer view extends beyond the embedded buffer.");
-            }
+            (int viewOffset, int viewLength) = ReadViewRange(view, bufferLength);
             int offset = ReadOptionalInt(accessor, "byteOffset", 0);
             if (offset < 0)
             {
@@ -529,6 +628,29 @@ namespace Eidolon.App.Services.Modeling
                 throw new InvalidDataException("A GLB accessor extends beyond its buffer view.");
             }
             return (absoluteOffset, stride, count, componentType);
+        }
+
+        private static (int Offset, int Length) ReadViewRange(JsonElement view, int bufferLength)
+        {
+            int offset = ReadOptionalInt(view, "byteOffset", 0);
+            int length = view.GetProperty("byteLength").GetInt32();
+            if (offset < 0)
+            {
+                throw new InvalidDataException("A GLB buffer view has a negative offset.");
+            }
+            if (offset > bufferLength)
+            {
+                throw new InvalidDataException("A GLB buffer view starts beyond the embedded buffer.");
+            }
+            if (length <= 0)
+            {
+                throw new InvalidDataException("A GLB buffer view has an invalid length.");
+            }
+            if (length > bufferLength - offset)
+            {
+                throw new InvalidDataException("A GLB buffer view extends beyond the embedded buffer.");
+            }
+            return (offset, length);
         }
 
         private static int ComponentSize(int componentType)
@@ -573,14 +695,51 @@ namespace Eidolon.App.Services.Modeling
             return new Vector3(first, second, third);
         }
 
-        private static Vector3 ReadMaterialColor(JsonElement primitive, JsonElement materials)
+        private static Vector3 ReadCoordinate(byte[] binary, int offset)
         {
+            // Z marks the vertex as textured.
+            float horizontal = BinaryPrimitives.ReadSingleLittleEndian(binary.AsSpan(offset, 4));
+            float vertical = BinaryPrimitives.ReadSingleLittleEndian(binary.AsSpan(offset + 4, 4));
+            RequireFiniteCoordinate(horizontal);
+            RequireFiniteCoordinate(vertical);
+            return new Vector3(horizontal, vertical, 1);
+        }
+
+        private static bool TryReadSurface(JsonElement primitive, JsonElement materials, out JsonElement surface)
+        {
+            surface = default;
             if (primitive.TryGetProperty("material", out JsonElement materialIndex) == false)
             {
-                return Vector3.One;
+                return false;
             }
             JsonElement material = ReadArrayItem(materials, materialIndex.GetInt32());
-            if (material.TryGetProperty("pbrMetallicRoughness", out JsonElement properties) == false)
+            return material.TryGetProperty("pbrMetallicRoughness", out surface);
+        }
+
+        private static (float Gloss, float Metal) ReadMaterialFinish(JsonElement primitive, JsonElement materials)
+        {
+            if (TryReadSurface(primitive, materials, out JsonElement surface) == false)
+            {
+                return (0, 0);
+            }
+            float roughness = 1;
+            if (surface.TryGetProperty("roughnessFactor", out JsonElement roughnessFactor) == true)
+            {
+                roughness = roughnessFactor.GetSingle();
+            }
+            float metal = 1;
+            if (surface.TryGetProperty("metallicFactor", out JsonElement metallicFactor) == true)
+            {
+                metal = metallicFactor.GetSingle();
+            }
+            RequireFiniteCoordinate(roughness);
+            RequireFiniteCoordinate(metal);
+            return (1 - Math.Clamp(roughness, 0, 1), Math.Clamp(metal, 0, 1));
+        }
+
+        private static Vector3 ReadMaterialColor(JsonElement primitive, JsonElement materials)
+        {
+            if (TryReadSurface(primitive, materials, out JsonElement properties) == false)
             {
                 return Vector3.One;
             }

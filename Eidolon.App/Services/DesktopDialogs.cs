@@ -13,6 +13,7 @@ namespace Eidolon.App.Services
     [Injectable(Dignus.DependencyInjection.LifeScope.Singleton)]
     public class DesktopDialogs
     {
+        private const string TextureCommand = "map_Kd ";
         private readonly IClassicDesktopStyleApplicationLifetime _desktop;
         private readonly StringHelper _strings;
 
@@ -215,13 +216,8 @@ namespace Eidolon.App.Services
         {
             string missingMaterialMessageKey = string.Empty;
             string materialFileName = string.Empty;
-            FileInfo sourceMaterial = new FileInfo(Path.ChangeExtension(sourcePath, ".mtl"));
-            bool hasSourceMaterial = false;
-            if (sourceMaterial.Exists == true)
-            {
-                hasSourceMaterial = sourceMaterial.Length > 0;
-            }
-            if (hasSourceMaterial == false)
+            string sourceMaterialPath = Path.ChangeExtension(sourcePath, ".mtl");
+            if (HasMaterial(sourceMaterialPath) == false)
             {
                 missingMaterialMessageKey = "EidolonText871";
             }
@@ -231,8 +227,8 @@ namespace Eidolon.App.Services
             }
             else
             {
-                string targetMaterialPath = FindUnusedMaterialPath(targetPath);
-                if (TryCopyMaterial(sourceMaterial, targetMaterialPath) == true)
+                string targetMaterialPath = FindUnusedPath(targetPath, ".mtl");
+                if (TryCopyMaterial(sourceMaterialPath, targetMaterialPath, FindUnusedPath(targetPath, ".png")) == true)
                 {
                     materialFileName = Path.GetFileName(targetMaterialPath);
                 }
@@ -249,18 +245,85 @@ namespace Eidolon.App.Services
             }
         }
 
-        private static bool TryCopyMaterial(FileInfo sourceMaterial, string targetMaterialPath)
+        private static bool HasMaterial(string materialPath)
         {
+            FileInfo material = new FileInfo(materialPath);
+            if (material.Exists == false)
+            {
+                return false;
+            }
+            if (material.Length == 0)
+            {
+                return false;
+            }
             try
             {
-                sourceMaterial.CopyTo(targetMaterialPath);
+                if (File.ReadLines(materialPath).Any(IsTextureCommand) == false)
+                {
+                    return true;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The file is there but cannot be read now. The copy reports that failure.
+                LogHelper.Error(error);
+                return true;
+            }
+            // Painted parts read their colors from an image next to the material file.
+            return File.Exists(Path.ChangeExtension(materialPath, ".png"));
+        }
+
+        private static bool IsTextureCommand(string line)
+        {
+            return line.StartsWith(TextureCommand, StringComparison.Ordinal);
+        }
+
+        private static bool TryCopyMaterial(string sourceMaterialPath, string targetMaterialPath, string targetTexturePath)
+        {
+            bool hasCopiedTexture = false;
+            try
+            {
+                string[] lines = File.ReadAllLines(sourceMaterialPath);
+                if (lines.Any(IsTextureCommand) == true)
+                {
+                    File.Copy(Path.ChangeExtension(sourceMaterialPath, ".png"), targetTexturePath);
+                    hasCopiedTexture = true;
+                }
+                using FileStream target = new FileStream(targetMaterialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using StreamWriter writer = new StreamWriter(target, new System.Text.UTF8Encoding(false));
+                writer.NewLine = "\n";
+                foreach (string line in lines)
+                {
+                    if (IsTextureCommand(line) == true)
+                    {
+                        writer.WriteLine(TextureCommand + Path.GetFileName(targetTexturePath));
+                        continue;
+                    }
+                    writer.WriteLine(line);
+                }
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // The geometry is still worth saving. The caller tells the user that its colors are missing.
                 LogHelper.Error(error);
+                if (hasCopiedTexture == true)
+                {
+                    TryDelete(targetTexturePath);
+                }
                 return false;
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                LogHelper.Error(error);
             }
         }
 
@@ -291,19 +354,19 @@ namespace Eidolon.App.Services
             }
         }
 
-        private static string FindUnusedMaterialPath(string objPath)
+        private static string FindUnusedPath(string objPath, string extension)
         {
-            // The save dialog confirms the OBJ only, so an existing material file is never replaced.
+            // The save dialog confirms the OBJ only, so an existing material or image file is never replaced.
             string directory = Path.GetDirectoryName(Path.GetFullPath(objPath));
             string name = Path.GetFileNameWithoutExtension(objPath).Replace(' ', '_');
-            string materialPath = Path.Combine(directory, name + ".mtl");
+            string path = Path.Combine(directory, name + extension);
             int number = 2;
-            while (File.Exists(materialPath) == true)
+            while (File.Exists(path) == true)
             {
-                materialPath = Path.Combine(directory, name + "-" + number + ".mtl");
+                path = Path.Combine(directory, name + "-" + number + extension);
                 number++;
             }
-            return materialPath;
+            return path;
         }
 
         public Task CopyFileNameAsync(string fileName)

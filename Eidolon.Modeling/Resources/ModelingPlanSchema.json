@@ -9,6 +9,8 @@
           { "$ref": "#/$defs/put" },
           { "$ref": "#/$defs/mirror" },
           { "$ref": "#/$defs/material" },
+          { "$ref": "#/$defs/subdivide" },
+          { "$ref": "#/$defs/paint" },
           { "$ref": "#/$defs/remove" },
           { "$ref": "#/$defs/copy" },
           { "$ref": "#/$defs/fit" }
@@ -25,6 +27,8 @@
     "size": { "type": "array", "items": { "type": "number", "minimum": 0.0001, "maximum": 10000 }, "minItems": 3, "maxItems": 3 },
     "color": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 3, "maxItems": 3 },
     "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+    "subdivision": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "place": { "type": "array", "items": { "$ref": "#/$defs/coordinate" }, "minItems": 2, "maxItems": 2 },
     "section": { "type": "array", "items": { "$ref": "#/$defs/coordinate" }, "minItems": 5, "maxItems": 5 },
     "face": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 16383 }, "minItems": 3, "maxItems": 4 },
     "ring": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 3, "maxItems": 64 },
@@ -61,9 +65,10 @@
         "rotation": { "$ref": "#/$defs/vector" },
         "sections": { "type": "array", "items": { "$ref": "#/$defs/section" }, "minItems": 2, "maxItems": 128 },
         "segments": { "$ref": "#/$defs/segments" },
+        "subdivide": { "$ref": "#/$defs/subdivision" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["shape", "center", "rotation", "sections", "segments", "color"],
+      "required": ["shape", "center", "rotation", "sections", "segments", "subdivide", "color"],
       "additionalProperties": false
     },
     "skin": {
@@ -74,9 +79,10 @@
         "rotation": { "$ref": "#/$defs/vector" },
         "rings": { "type": "array", "items": { "$ref": "#/$defs/ring" }, "minItems": 2, "maxItems": 128 },
         "smooth": { "type": "boolean" },
+        "subdivide": { "$ref": "#/$defs/subdivision" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["shape", "center", "rotation", "rings", "smooth", "color"],
+      "required": ["shape", "center", "rotation", "rings", "smooth", "subdivide", "color"],
       "additionalProperties": false
     },
     "mesh": {
@@ -88,9 +94,10 @@
         "vertices": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 3, "maxItems": 16384 },
         "faces": { "type": "array", "items": { "$ref": "#/$defs/face" }, "minItems": 1, "maxItems": 32768 },
         "smooth": { "type": "boolean" },
+        "subdivide": { "$ref": "#/$defs/subdivision" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["shape", "center", "rotation", "vertices", "faces", "smooth", "color"],
+      "required": ["shape", "center", "rotation", "vertices", "faces", "smooth", "subdivide", "color"],
       "additionalProperties": false
     },
     "put": {
@@ -126,9 +133,73 @@
       "properties": {
         "op": { "type": "string", "enum": ["material"] },
         "name": { "type": "string" },
+        "color": { "anyOf": [{ "$ref": "#/$defs/color" }, { "type": "null" }] },
+        "gloss": { "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }] },
+        "metal": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] }
+      },
+      "required": ["op", "name", "color", "gloss", "metal"],
+      "additionalProperties": false
+    },
+    "subdivide": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["subdivide"] },
+        "name": { "type": "string" },
+        "level": { "$ref": "#/$defs/subdivision" }
+      },
+      "required": ["op", "name", "level"],
+      "additionalProperties": false
+    },
+    "markView": { "type": "string", "enum": ["front", "back", "left", "right", "sides", "top", "bottom"] },
+    "fillMark": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["fill"] },
+        "view": { "$ref": "#/$defs/markView" },
+        "points": { "type": "array", "items": { "$ref": "#/$defs/place" }, "minItems": 3, "maxItems": 128 },
+        "smooth": { "type": "boolean" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["op", "name", "color"],
+      "required": ["kind", "view", "points", "smooth", "color"],
+      "additionalProperties": false
+    },
+    "lineMark": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["line"] },
+        "view": { "$ref": "#/$defs/markView" },
+        "points": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 2, "maxItems": 128 },
+        "smooth": { "type": "boolean" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["kind", "view", "points", "smooth", "color"],
+      "additionalProperties": false
+    },
+    "ellipseMark": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["ellipse"] },
+        "view": { "$ref": "#/$defs/markView" },
+        "center": { "$ref": "#/$defs/place" },
+        "size": { "$ref": "#/$defs/place" },
+        "rotation": { "$ref": "#/$defs/coordinate" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["kind", "view", "center", "size", "rotation", "color"],
+      "additionalProperties": false
+    },
+    "paint": {
+      "type": "object",
+      "properties": {
+        "op": { "type": "string", "enum": ["paint"] },
+        "name": { "type": "string" },
+        "marks": {
+          "type": "array",
+          "items": { "anyOf": [{ "$ref": "#/$defs/fillMark" }, { "$ref": "#/$defs/lineMark" }, { "$ref": "#/$defs/ellipseMark" }] },
+          "maxItems": 256
+        }
+      },
+      "required": ["op", "name", "marks"],
       "additionalProperties": false
     },
     "remove": {

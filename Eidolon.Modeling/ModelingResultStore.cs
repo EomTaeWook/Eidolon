@@ -50,7 +50,7 @@ namespace Eidolon.Modeling
             string projectPath = string.Empty;
             if (completion.TryGetProperty("projectVersion", out JsonElement projectVersion) == true)
             {
-                if (projectVersion.GetInt32() is not (1 or 2))
+                if (ModelingScene.IsSupportedVersion(projectVersion.GetInt32()) == false)
                 {
                     return null;
                 }
@@ -73,6 +73,7 @@ namespace Eidolon.Modeling
             ModelingFaceType faceType = ModelingFaceType.Triangle;
             string objPath = string.Empty;
             string materialPath = string.Empty;
+            string texturePath = string.Empty;
             if (ReadText(request, "faceType") == "quad")
             {
                 faceType = ModelingFaceType.Quad;
@@ -86,12 +87,18 @@ namespace Eidolon.Modeling
                 {
                     materialPath = recordedMaterialPath;
                 }
+                string recordedTexturePath = Path.Combine(draftDirectory, "Model.png");
+                if (HasContent(recordedTexturePath) == true)
+                {
+                    texturePath = recordedTexturePath;
+                }
             }
             string[] renderPaths = ModelingService.RenderFileNames.Select(fileName => Path.Combine(draftDirectory, fileName)).ToArray();
             return new ModelingResult(requestDirectory, projectPath, glbPath, renderPaths, triangleCount)
             {
                 ObjPath = objPath,
                 MaterialPath = materialPath,
+                TexturePath = texturePath,
                 FaceCount = ReadNumber(completion, "faceCount", 0),
                 QuadCount = ReadNumber(completion, "quadCount", 0),
                 FaceType = faceType,

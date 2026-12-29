@@ -38,6 +38,13 @@ namespace Eidolon.Modeling
             internal init;
         } = string.Empty;
 
+        // The image that the material file reads. Empty when no part has painted marks.
+        public string TexturePath
+        {
+            get;
+            internal init;
+        } = string.Empty;
+
         public IReadOnlyList<string> RenderPaths
         {
             get;

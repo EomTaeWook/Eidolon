@@ -347,14 +347,14 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 | 인자 | 계약 |
 | --- | --- |
-| `instructions` | 최대 16,000자. 원하는 형상·재질 또는 가져올 부품 이름과 배치를 설명한다. 프로젝트 저장·GLB 내보내기·미리보기 렌더는 Eidolon이 자동 수행한다. 이미지만 참고하는 새 모델은 설명을 생략할 수 있으며, 기존 프로젝트 수정이나 부품 복사에는 공백이 아닌 설명이 필요하다 |
+| `instructions` | 최대 16,000자. 원하는 형상·색·무늬·광택 또는 가져올 부품 이름과 배치를 설명한다. 프로젝트 저장·GLB 내보내기·미리보기 렌더는 Eidolon이 자동 수행한다. 이미지만 참고하는 새 모델은 설명을 생략할 수 있으며, 기존 프로젝트 수정이나 부품 복사에는 공백이 아닌 설명이 필요하다 |
 | `reference_path` | 단일 이미지의 절대 로컬 경로. `views`와 동시 지정 불가 |
 | `views` | `front`, `left`, `right`, `back` 중 한 방향 이상의 이미지 경로 객체. 지정한 방향만 사용 |
 | `source_project_path` | 선택적인 기존 `.eidolon3d`의 절대 로컬 경로. 이 원본을 덮어쓰지 않고 새 GUID 작업으로 수정. 이전 작업의 참고 이미지와 요청은 이어받지 않으므로 필요한 이미지를 함께 지정 |
 | `feedback_request_id` | 완료된 내장 엔진 결과의 `request_id`. `instructions`에 고칠 점을 적으면 그 결과의 프로젝트를 새 버전으로 수정한다. 생략한 면 종류·삼각형 상한·검토 횟수와 참고 이미지는 그 결과의 값을 이어받고 이전 요청도 함께 전달한다. 대기·실행·실패·취소 상태의 요청과 `source_project_path` 동시 지정은 거절한다 |
 | `parts_project_path` | 부품을 가져올 기존 `.eidolon3d`의 절대 로컬 경로. `instructions`에 이름을 적은 부품을 복사한다. 수정 대상 및 참고 이미지와 함께 지정하거나 참고 이미지 없이 지정할 수 있다 |
 | `maximum_triangle_count` | 정수 `0`(자동) 또는 `1`~`1,000,000`, 새 모델의 기본값 `0` |
-| `face_type` | `triangle` 또는 `quad`, 새 모델의 기본값 `triangle`. `quad`는 사각형 면을 담은 OBJ와 MTL을 추가로 만든다. GLB는 항상 삼각형이다 |
+| `face_type` | `triangle` 또는 `quad`, 새 모델의 기본값 `triangle`. `quad`는 사각형 면을 담은 OBJ와 MTL을 추가로 만들고, 무늬가 있으면 PNG도 만든다. GLB는 항상 삼각형이다 |
 | `review_rounds` | GPT-6.3 Astra 자동 검토의 최대 수정 횟수 `0`~`2`, 새 모델의 기본값 `2`. `0`은 검토를 생략한다. 다른 모델은 검토하지 않는다 |
 
 이미지는 기존 PNG·JPG·JPEG·WebP 파일이며 32MB·4천만 픽셀 제한과 App의 기존 디코딩 검사를 적용한다. Windows의 UNC·디바이스 경로는 슬래시 표기를 정규화한 뒤 접두사로 거절하며, 파일 존재 확인·읽기·디코딩 전에 검사한다. 참고 이미지와 프로젝트 경로는 접수 시 고정한다. 큐 실행 시 참고 이미지를 복사하고 프로젝트를 읽으므로 작업을 시작할 때까지 파일을 유지해야 한다. 밝은 배경 합성이나 방향 반전은 하지 않는다. 실행 파일, 실행 모델 덮어쓰기, 에이전트, 작업·출력 폴더, 스크립트, 임의 Python 및 그 밖의 인자는 허용하지 않는다.
@@ -397,7 +397,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 아스트라의 [렌더 검토와 수정](Modeling.md#렌더-검토와-수정)이 중단되어 마지막 채택본을 저장한 경우 완료 응답에 `review_incomplete`가 `true`로 추가된다. 이 경우에도 완료 응답의 경로에서 결과를 열 수 있다.
 
-인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없으면 `material_path`를 넣지 않는다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
+인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없으면 `material_path`를 넣지 않는다. 무늬를 칠한 부품이 있으면 `texture_path`에 PNG 경로를 넣으며, 이 파일은 OBJ·MTL과 함께 옮겨야 한다. GLB는 같은 그림을 안에 담고 있다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
 
 | `state` | 확인 근거 |
 | --- | --- |

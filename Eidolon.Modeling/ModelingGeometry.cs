@@ -6,7 +6,9 @@ namespace Eidolon.Modeling
 {
     internal static class ModelingGeometry
     {
-        public static ModelingMesh Build(string name, JsonObject part, int resolution)
+        private const int DefaultSegments = 24;
+
+        public static ModelingMesh Build(string name, JsonObject part)
         {
             bool mirrored = part["mirrored"]?.GetValue<bool>() ?? false;
             if (mirrored == true)
@@ -16,56 +18,25 @@ namespace Eidolon.Modeling
             }
             Vector3 center = ReadVector(part["center"], Vector3.Zero);
             Matrix4x4 transform = ReadRotation(part);
-            Vector3 color = ReadVector(part["color"], new Vector3(0.65f));
-            foreach (float channel in new[] { color.X, color.Y, color.Z })
+            Vector3 color = new(0.65f);
+            if (part["color"] != null)
             {
-                if (channel < 0)
-                {
-                    throw new InvalidDataException("Color channels must be 0–1.");
-                }
-                if (channel > 1)
-                {
-                    throw new InvalidDataException("Color channels must be 0–1.");
-                }
+                color = ReadColor(part["color"]);
             }
-            int segments = part["segments"]?.GetValue<int>() ?? 24;
-            if (segments < 3)
+            float gloss = part["gloss"]?.GetValue<float>() ?? ModelingMesh.DefaultGloss;
+            if (gloss is not (>= 0 and <= 1))
             {
-                throw new InvalidDataException("A curved part needs at least three segments.");
+                throw new InvalidDataException("Gloss must be 0–1.");
             }
-            if (segments > 64)
+            (Vector3[] Vertices, int[] Indices, int[] Faces) geometry = CreateShape(part);
+            string shape = part["shape"].GetValue<string>();
+            bool smooth = IsSmooth(part);
+            int level = ReadSubdivision(part);
+            if (level > 0)
             {
-                throw new InvalidDataException("A curved part supports at most 64 segments.");
-            }
-            segments = Math.Min(segments, resolution);
-            string shape = part["shape"]?.GetValue<string>();
-            (Vector3[] Vertices, int[] Indices, int[] Faces) geometry;
-            bool smooth = false;
-            switch (shape)
-            {
-                case "box":
-                    geometry = Box(ReadSize(part["size"]));
-                    break;
-                case "ellipsoid":
-                    geometry = Ellipsoid(ReadSize(part["size"]) / 2, segments);
-                    smooth = true;
-                    break;
-                case "loft":
-                    geometry = Loft(part["sections"].AsArray(), segments);
-                    smooth = true;
-                    break;
-                case "skin":
-                    geometry = Skin(part["rings"].AsArray());
-                    smooth = part["smooth"]?.GetValue<bool>() ?? true;
-                    break;
-                case "mesh":
-                    // Projects saved before four-corner faces keep their list under triangles.
-                    JsonNode polygons = part["faces"] ?? part["triangles"];
-                    geometry = CustomMesh(part["vertices"].AsArray(), polygons.AsArray());
-                    smooth = part["smooth"]?.GetValue<bool>() ?? false;
-                    break;
-                default:
-                    throw new InvalidDataException("Unknown shape: " + shape);
+                (Vector3[] refinedVertices, int[] refinedFaces) = ModelingSubdivision.Refine(geometry.Vertices, geometry.Faces, level);
+                geometry = (refinedVertices, SplitFaces(refinedVertices, refinedFaces), refinedFaces);
+                smooth = true;
             }
             Vector3[] vertices = geometry.Vertices;
             for (int index = 0; index < vertices.Length; index++)
@@ -99,6 +70,10 @@ namespace Eidolon.Modeling
                         // Narrow skin tips can lose their area to rounding after the part is moved.
                         continue;
                     }
+                    if (level > 0)
+                    {
+                        continue;
+                    }
                     throw new InvalidDataException("The part contains a degenerate triangle.");
                 }
                 if (smooth == true)
@@ -117,12 +92,184 @@ namespace Eidolon.Modeling
                 }
                 normals[index] = Vector3.UnitY;
             }
-            return new ModelingMesh(name, color, vertices, indices, geometry.Faces, normals);
+            return new ModelingMesh(name, color, vertices, indices, geometry.Faces, normals)
+            {
+                Gloss = gloss,
+                IsMetal = part["metal"]?.GetValue<bool>() ?? false
+            };
+        }
+
+        public static Vector3 ReadColor(JsonNode value)
+        {
+            Vector3 color = ReadPoint(value);
+            foreach (float channel in new[] { color.X, color.Y, color.Z })
+            {
+                if (channel < 0)
+                {
+                    throw new InvalidDataException("Color channels must be 0–1.");
+                }
+                if (channel > 1)
+                {
+                    throw new InvalidDataException("Color channels must be 0–1.");
+                }
+            }
+            return color;
+        }
+
+        public static Vector3 ReadValues(JsonNode value, int length)
+        {
+            JsonArray values = RequireArray(value, length);
+            Vector3 point = Vector3.Zero;
+            for (int index = 0; index < length; index++)
+            {
+                point[index] = ReadCoordinate(values[index]);
+            }
+            return point;
+        }
+
+        public static Vector3[] FindLocalPoints(JsonObject part, Vector3[] points)
+        {
+            Vector3 center = ReadVector(part["center"], Vector3.Zero);
+            Matrix4x4 inverseRotation = Matrix4x4.Transpose(ReadRotation(part));
+            return Array.ConvertAll(points, point => Vector3.Transform(point - center, inverseRotation));
+        }
+
+        public static Vector3[] FindLocalDirections(JsonObject part, Vector3[] directions)
+        {
+            Matrix4x4 inverseRotation = Matrix4x4.Transpose(ReadRotation(part));
+            return Array.ConvertAll(directions, direction => Vector3.Transform(direction, inverseRotation));
+        }
+
+        public static (Vector3[] Vertices, int[] Indices, int[] Faces) CreateShape(JsonObject part)
+        {
+            int segments = ReadSegments(part);
+            string shape = part["shape"]?.GetValue<string>();
+            switch (shape)
+            {
+                case "box":
+                    return Box(ReadSize(part["size"]));
+                case "ellipsoid":
+                    return Ellipsoid(ReadSize(part["size"]) / 2, segments);
+                case "loft":
+                    return Loft(part["sections"].AsArray(), segments);
+                case "skin":
+                    return Skin(part["rings"].AsArray());
+                case "mesh":
+                    // Projects saved before four-corner faces keep their list under triangles.
+                    JsonNode polygons = part["faces"] ?? part["triangles"];
+                    return CustomMesh(part["vertices"].AsArray(), polygons.AsArray());
+                default:
+                    throw new InvalidDataException("Unknown shape: " + shape);
+            }
+        }
+
+        private static bool IsSmooth(JsonObject part)
+        {
+            switch (part["shape"].GetValue<string>())
+            {
+                case "box":
+                    return false;
+                case "skin":
+                    return part["smooth"]?.GetValue<bool>() ?? true;
+                case "mesh":
+                    return part["smooth"]?.GetValue<bool>() ?? false;
+                default:
+                    return true;
+            }
+        }
+
+        public static int ReadSegments(JsonObject part)
+        {
+            int segments = part["segments"]?.GetValue<int>() ?? DefaultSegments;
+            if (segments < 3)
+            {
+                throw new InvalidDataException("A curved part needs at least three segments.");
+            }
+            if (segments > 64)
+            {
+                throw new InvalidDataException("A curved part supports at most 64 segments.");
+            }
+            return segments;
+        }
+
+        public static int ReadSubdivision(JsonObject part)
+        {
+            int level = part["subdivide"]?.GetValue<int>() ?? 0;
+            if (level == 0)
+            {
+                return 0;
+            }
+            if (level < 0)
+            {
+                throw new InvalidDataException("The subdivision level must be 0–2.");
+            }
+            if (level > ModelingSubdivision.MaximumLevel)
+            {
+                throw new InvalidDataException("The subdivision level must be 0–2.");
+            }
+            if (part["shape"]?.GetValue<string>() is "loft" or "skin" or "mesh")
+            {
+                return level;
+            }
+            throw new InvalidDataException("Only a loft, skin or mesh can be subdivided.");
+        }
+
+        public static float FindLargestRadius(JsonObject part)
+        {
+            if (part["shape"].GetValue<string>() == "ellipsoid")
+            {
+                Vector3 size = ReadSize(part["size"]);
+                return MathF.Max(size.X, MathF.Max(size.Y, size.Z)) / 2;
+            }
+            float radius = 0;
+            foreach (JsonNode section in part["sections"].AsArray())
+            {
+                radius = MathF.Max(radius, MathF.Max(ReadPositiveSize(section[3]), ReadPositiveSize(section[4])));
+            }
+            return radius;
+        }
+
+        public static int CountRoundTriangles(JsonObject part, int segments)
+        {
+            if (part["shape"].GetValue<string>() == "ellipsoid")
+            {
+                return 2 * segments * (FindLatitudeBands(segments) - 1);
+            }
+            return 2 * segments * part["sections"].AsArray().Count;
+        }
+
+        public static int[] SplitFaces(Vector3[] vertices, int[] faces)
+        {
+            List<int> indices = new(faces.Length / 2 * 3);
+            for (int face = 0; face < faces.Length; face += 4)
+            {
+                int first = faces[face];
+                int second = faces[face + 1];
+                int third = faces[face + 2];
+                int fourth = faces[face + 3];
+                if (fourth >= 0)
+                {
+                    float firstDiagonal = Vector3.DistanceSquared(vertices[first], vertices[third]);
+                    float secondDiagonal = Vector3.DistanceSquared(vertices[second], vertices[fourth]);
+                    if (secondDiagonal < firstDiagonal)
+                    {
+                        // The shorter diagonal follows a curved face more closely.
+                        AddTriangles(vertices, indices, second, third, fourth, first);
+                        continue;
+                    }
+                }
+                AddTriangles(vertices, indices, first, second, third, fourth);
+            }
+            return indices.ToArray();
         }
 
         public static JsonObject Mirror(JsonObject source)
         {
             JsonObject part = ReflectCoordinates(source);
+            if (part["marks"] is JsonArray marks)
+            {
+                ModelingMark.Reflect(marks);
+            }
             if (KeepsMirroredOrder(part) == false)
             {
                 return part;
@@ -332,7 +479,7 @@ namespace Eidolon.Modeling
 
         private static (Vector3[], int[], int[]) Ellipsoid(Vector3 radius, int segments)
         {
-            int latitudeBands = Math.Max(3, segments / 2);
+            int latitudeBands = FindLatitudeBands(segments);
             int rings = latitudeBands - 1;
             Vector3[] vertices = new Vector3[rings * segments + 2];
             for (int ring = 0; ring < rings; ring++)
@@ -345,6 +492,11 @@ namespace Eidolon.Modeling
             vertices[^2] = -Vector3.UnitY * radius.Y;
             vertices[^1] = Vector3.UnitY * radius.Y;
             return (vertices, ConnectRings(rings, segments), ConnectRingFaces(rings, segments, false));
+        }
+
+        private static int FindLatitudeBands(int segments)
+        {
+            return Math.Max(3, segments / 2);
         }
 
         private static (Vector3[], int[], int[]) Loft(JsonArray sections, int segments)

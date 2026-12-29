@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
 using Avalonia.VisualTree;
+using Eidolon.App.Models.Modeling;
 using Eidolon.App.Services.Modeling;
 
 namespace Eidolon.App.Views
@@ -27,7 +28,7 @@ namespace Eidolon.App.Views
         private Task _modelLoadTask = Task.CompletedTask;
         private TaskCompletionSource _graphicsReady;
         private ModelingGlbRenderer _renderer;
-        private float[] _pendingVertices;
+        private ModelingGlbScene _pendingScene;
         private string _activeModelPath = string.Empty;
         private bool _isAttached;
         private bool _discardRenderer;
@@ -120,7 +121,7 @@ namespace Eidolon.App.Views
             CancelModelLoad();
             EndDrag();
             _activeModelPath = string.Empty;
-            _pendingVertices = null;
+            _pendingScene = null;
             _graphicsReady = null;
             SetModelState(false, false, false);
             base.OnDetachedFromVisualTree(arguments);
@@ -167,7 +168,7 @@ namespace Eidolon.App.Views
             bool isFirstModel = _activeModelPath.Length == 0;
             CancelModelLoad();
             EndDrag();
-            _pendingVertices = null;
+            _pendingScene = null;
             _discardRenderer = true;
             _activeModelPath = modelPath;
             if (modelPath.Length == 0)
@@ -235,12 +236,12 @@ namespace Eidolon.App.Views
                 cancellationToken.ThrowIfCancellationRequested();
                 // Avalonia may decline GL initialization without calling OnOpenGlInit.
                 await graphicsReady.WaitAsync(GraphicsInitializationTimeout, cancellationToken);
-                float[] vertices = await Task.Run(() => ModelingGlbReader.Read(modelPath, cancellationToken), cancellationToken);
+                ModelingGlbScene scene = await Task.Run(() => ModelingGlbReader.Read(modelPath, cancellationToken), cancellationToken);
                 if (ReferenceEquals(_modelLoadCancellation, request) == false)
                 {
                     return;
                 }
-                _pendingVertices = vertices;
+                _pendingScene = scene;
                 RequestNextFrameRendering();
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == true)
@@ -306,11 +307,11 @@ namespace Eidolon.App.Views
                     ReleaseRenderer();
                     _discardRenderer = false;
                 }
-                if (_pendingVertices != null)
+                if (_pendingScene != null)
                 {
                     _renderer = new ModelingGlbRenderer(graphics, GlVersion);
-                    _renderer.Upload(_pendingVertices);
-                    _pendingVertices = null;
+                    _renderer.Upload(_pendingScene);
+                    _pendingScene = null;
                     _renderer.Draw(width, height, _yaw, _pitch, _zoom);
                     SetModelState(false, true, false);
                     return;
@@ -323,7 +324,7 @@ namespace Eidolon.App.Views
             catch (Exception error)
             {
                 Debug.WriteLine(error.Message);
-                _pendingVertices = null;
+                _pendingScene = null;
                 ReleaseRenderer();
                 SetModelState(false, false, _activeModelPath.Length != 0);
             }

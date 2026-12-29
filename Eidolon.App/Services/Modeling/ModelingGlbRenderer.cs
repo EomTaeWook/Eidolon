@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia.OpenGL;
+using Eidolon.App.Models.Modeling;
 using static Avalonia.OpenGL.GlConsts;
 
 namespace Eidolon.App.Services.Modeling
@@ -9,8 +10,11 @@ namespace Eidolon.App.Services.Modeling
         private const int PositionAttribute = 0;
         private const int NormalAttribute = 1;
         private const int ColorAttribute = 2;
+        private const int FinishAttribute = 3;
+        private const int CoordinateAttribute = 4;
         private const int Blend = 0x0BE2;
         private const int Triangles = 0x0004;
+        private const int LinearMipmapLinear = 0x2703;
         private const float FitRadius = 1.12f;
         private readonly GlInterface _graphics;
         private readonly int _yawUniform;
@@ -20,10 +24,12 @@ namespace Eidolon.App.Services.Modeling
         private readonly int _verticalScaleUniform;
         private readonly int _depthScaleUniform;
         private readonly int _depthOffsetUniform;
+        private readonly int _textureUniform;
         private int _program;
         private int _vertexArray;
         private int _vertexBuffer;
         private int _vertexCount;
+        private int _texture;
 
         internal ModelingGlbRenderer(GlInterface graphics, GlVersion version)
         {
@@ -42,6 +48,7 @@ namespace Eidolon.App.Services.Modeling
                 _verticalScaleUniform = RequireUniform("verticalScale");
                 _depthScaleUniform = RequireUniform("depthScale");
                 _depthOffsetUniform = RequireUniform("depthOffset");
+                _textureUniform = RequireUniform("surfaceTexture");
                 if (version.Major >= 3)
                 {
                     _vertexArray = _graphics.GenVertexArray();
@@ -64,8 +71,10 @@ namespace Eidolon.App.Services.Modeling
             }
         }
 
-        internal void Upload(float[] vertices)
+        internal void Upload(ModelingGlbScene scene)
         {
+            float[] vertices = scene.Vertices;
+            UploadTexture(scene);
             _graphics.BindBuffer(GL_ARRAY_BUFFER, _vertexBuffer);
             GCHandle pinnedVertices = GCHandle.Alloc(vertices, GCHandleType.Pinned);
             try
@@ -78,6 +87,49 @@ namespace Eidolon.App.Services.Modeling
             {
                 pinnedVertices.Free();
                 _graphics.BindBuffer(GL_ARRAY_BUFFER, 0);
+            }
+        }
+
+        private void UploadTexture(ModelingGlbScene scene)
+        {
+            int width = scene.TextureWidth;
+            int height = scene.TextureHeight;
+            byte[] pixels = scene.TexturePixels;
+            if (pixels.Length == 0)
+            {
+                // The shader always reads a texture. One white texel leaves plain parts unchanged.
+                width = 1;
+                height = 1;
+                pixels = new byte[] { 255, 255, 255, 255 };
+            }
+            _texture = _graphics.GenTexture();
+            if (_texture == 0)
+            {
+                throw new InvalidOperationException("OpenGL could not allocate the GLB texture.");
+            }
+            _graphics.ActiveTexture(GL_TEXTURE0);
+            _graphics.BindTexture(GL_TEXTURE_2D, _texture);
+            GCHandle pinnedPixels = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try
+            {
+                _graphics.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                _graphics.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                _graphics.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                _graphics.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                _graphics.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pinnedPixels.AddrOfPinnedObject());
+                IntPtr generateMipmap = _graphics.GetProcAddress("glGenerateMipmap");
+                if (generateMipmap != IntPtr.Zero)
+                {
+                    // Smaller copies keep thin marks steady when the model is zoomed out.
+                    Marshal.GetDelegateForFunctionPointer<GenerateMipmap>(generateMipmap)(GL_TEXTURE_2D);
+                    _graphics.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, LinearMipmapLinear);
+                }
+                ThrowOnGraphicsError();
+            }
+            finally
+            {
+                pinnedPixels.Free();
+                _graphics.BindTexture(GL_TEXTURE_2D, 0);
             }
         }
 
@@ -112,12 +164,17 @@ namespace Eidolon.App.Services.Modeling
             }
             _graphics.BindBuffer(GL_ARRAY_BUFFER, _vertexBuffer);
             _graphics.UseProgram(_program);
+            _graphics.ActiveTexture(GL_TEXTURE0);
+            _graphics.BindTexture(GL_TEXTURE_2D, _texture);
             try
             {
                 int vertexStride = ModelingGlbReader.VertexComponentCount * sizeof(float);
-                SetVertexAttribute(PositionAttribute, vertexStride, 0);
-                SetVertexAttribute(NormalAttribute, vertexStride, 3 * sizeof(float));
-                SetVertexAttribute(ColorAttribute, vertexStride, 6 * sizeof(float));
+                SetVertexAttribute(PositionAttribute, 3, vertexStride, 0);
+                SetVertexAttribute(NormalAttribute, 3, vertexStride, 3 * sizeof(float));
+                SetVertexAttribute(ColorAttribute, 3, vertexStride, 6 * sizeof(float));
+                SetVertexAttribute(FinishAttribute, 3, vertexStride, 9 * sizeof(float));
+                SetVertexAttribute(CoordinateAttribute, 2, vertexStride, 12 * sizeof(float));
+                _graphics.Uniform1i(_textureUniform, 0);
                 _graphics.Uniform1f(_yawUniform, yaw);
                 _graphics.Uniform1f(_pitchUniform, pitch);
                 _graphics.Uniform1f(_distanceUniform, distance);
@@ -131,6 +188,7 @@ namespace Eidolon.App.Services.Modeling
             finally
             {
                 _graphics.UseProgram(0);
+                _graphics.BindTexture(GL_TEXTURE_2D, 0);
                 _graphics.BindBuffer(GL_ARRAY_BUFFER, 0);
                 if (_vertexArray != 0)
                 {
@@ -152,6 +210,11 @@ namespace Eidolon.App.Services.Modeling
                 _graphics.DeleteBuffer(_vertexBuffer);
                 _vertexBuffer = 0;
             }
+            if (_texture != 0)
+            {
+                _graphics.DeleteTexture(_texture);
+                _texture = 0;
+            }
             if (_program != 0)
             {
                 _graphics.DeleteProgram(_program);
@@ -160,9 +223,9 @@ namespace Eidolon.App.Services.Modeling
             _vertexCount = 0;
         }
 
-        private void SetVertexAttribute(int index, int stride, int offset)
+        private void SetVertexAttribute(int index, int size, int stride, int offset)
         {
-            _graphics.VertexAttribPointer(index, 3, GL_FLOAT, 0, stride, new IntPtr(offset));
+            _graphics.VertexAttribPointer(index, size, GL_FLOAT, 0, stride, new IntPtr(offset));
             _graphics.EnableVertexAttribArray(index);
         }
 
@@ -194,6 +257,7 @@ namespace Eidolon.App.Services.Modeling
             string fragmentInput = "varying";
             string fragmentOutput = string.Empty;
             string colorOutput = "gl_FragColor";
+            string readTexture = "texture2D";
             if (modern == true)
             {
                 attribute = "in";
@@ -201,6 +265,7 @@ namespace Eidolon.App.Services.Modeling
                 fragmentInput = "in";
                 fragmentOutput = "out vec4 fragmentColor;\n";
                 colorOutput = "fragmentColor";
+                readTexture = "texture";
             }
             string vertexPrecision = string.Empty;
             string fragmentPrecision = string.Empty;
@@ -208,15 +273,20 @@ namespace Eidolon.App.Services.Modeling
             if (embedded == true)
             {
                 vertexPrecision = "precision highp float;\n";
-                fragmentPrecision = "precision mediump float;\n";
+                // Texture coordinates need more than medium precision on a large texture.
+                fragmentPrecision = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
                 varyingPrecision = "mediump ";
             }
             string vertexSource = header + vertexPrecision + $"""
                 {attribute} vec3 position;
                 {attribute} vec3 normal;
                 {attribute} vec3 color;
+                {attribute} vec3 finish;
+                {attribute} vec2 coordinate;
                 {vertexOutput} {varyingPrecision}vec3 viewNormal;
                 {vertexOutput} {varyingPrecision}vec3 baseColor;
+                {vertexOutput} {varyingPrecision}vec3 surfaceFinish;
+                {vertexOutput} vec2 surfaceCoordinate;
                 """ + "\n" + """
                 uniform float cameraYaw;
                 uniform float cameraPitch;
@@ -238,22 +308,38 @@ namespace Eidolon.App.Services.Modeling
                     gl_Position = vec4(dot(position, right) * horizontalScale, dot(position, up) * verticalScale, depth * depthScale + depthOffset, depth);
                     viewNormal = vec3(dot(normal, right), dot(normal, up), dot(normal, backward));
                     baseColor = color;
+                    surfaceFinish = finish;
+                    surfaceCoordinate = coordinate;
                 }
                 """;
             string fragmentSource = header + fragmentPrecision + fragmentOutput + $"""
                 {fragmentInput} {varyingPrecision}vec3 viewNormal;
                 {fragmentInput} {varyingPrecision}vec3 baseColor;
+                {fragmentInput} {varyingPrecision}vec3 surfaceFinish;
+                {fragmentInput} vec2 surfaceCoordinate;
                 """ + "\n" + """
+                uniform sampler2D surfaceTexture;
                 void main()
                 {
+                    vec3 marks =
+                """ + " " + readTexture + "(surfaceTexture, surfaceCoordinate).rgb;" + "\n" + """
+                    vec3 surfaceColor = baseColor * mix(vec3(1.0), pow(marks, vec3(2.2)), step(0.5, surfaceFinish.z));
                     vec3 facingNormal = normalize(viewNormal + vec3(0.0, 0.0, 0.0001));
                     if (!gl_FrontFacing)
                     {
                         facingNormal = -facingNormal;
                     }
                     vec3 light = normalize(vec3(0.4, 0.65, 1.0));
-                    float shade = 0.3 + 0.7 * max(dot(facingNormal, light), 0.0);
-                    vec3 litColor = pow(clamp(baseColor * shade, 0.0, 1.0), vec3(1.0 / 2.2));
+                    float wrapped = clamp(dot(facingNormal, light) * 0.5 + 0.5, 0.0, 1.0);
+                    float shade = 0.3 + 0.7 * wrapped * sqrt(wrapped);
+                    vec3 litColor = pow(clamp(surfaceColor * shade, 0.0, 1.0), vec3(1.0 / 2.2));
+                    float strength = clamp((surfaceFinish.x - 0.25) / 0.75, 0.0, 1.0);
+                    float highlight = max(dot(facingNormal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0001);
+                    float amount = 0.6 * strength * pow(highlight, 8.0 * pow(16.0, strength));
+                    float metal = surfaceFinish.y;
+                    amount = mix(amount, min(1.0, amount * 1.5 + 0.4 * strength * pow(highlight, 4.0)), metal);
+                    vec3 reflected = mix(vec3(1.0), mix(pow(surfaceColor, vec3(1.0 / 2.2)), vec3(1.0), 0.5), metal);
+                    litColor = mix(litColor * (1.0 - 0.25 * strength * metal), reflected, amount);
                 """ + "\n    " + colorOutput + " = vec4(litColor, 1.0);\n}\n";
             int vertexShader = 0;
             int fragmentShader = 0;
@@ -272,6 +358,8 @@ namespace Eidolon.App.Services.Modeling
                 _graphics.BindAttribLocationString(program, PositionAttribute, "position");
                 _graphics.BindAttribLocationString(program, NormalAttribute, "normal");
                 _graphics.BindAttribLocationString(program, ColorAttribute, "color");
+                _graphics.BindAttribLocationString(program, FinishAttribute, "finish");
+                _graphics.BindAttribLocationString(program, CoordinateAttribute, "coordinate");
                 string error = _graphics.LinkProgramAndGetError(program);
                 if (error != null)
                 {
