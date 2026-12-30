@@ -124,11 +124,13 @@ namespace Eidolon.Core.Infrastructure
                                 WorkProgress stepProgress = new(StudioMessageCode.TrainingProgress,
                                     step * 100.0 / total, false, step, total);
                                 Match remaining = Regex.Match(line, @"\[[\d:]+<(?<remaining>\d+(?::\d+){1,2})[,\]]");
-                                if (remaining.Success == true && TryParseRemainingTime(remaining.Groups["remaining"].Value,
-                                    out TimeSpan remainingTime) == true)
+                                if (remaining.Success == true)
                                 {
-                                    stepProgress.HasEstimatedRemainingTime = true;
-                                    stepProgress.EstimatedRemainingTime = remainingTime;
+                                    if (TryParseRemainingTime(remaining.Groups["remaining"].Value, out TimeSpan remainingTime) == true)
+                                    {
+                                        stepProgress.HasEstimatedRemainingTime = true;
+                                        stepProgress.EstimatedRemainingTime = remainingTime;
+                                    }
                                 }
                                 progress.Report(stepProgress);
                                 lastReportAtUtc = now;
@@ -323,16 +325,24 @@ namespace Eidolon.Core.Infrastructure
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    using SKBitmap original = SKBitmap.Decode(source);
+                    using SKCodec codec = SKCodec.Create(source);
+                    if (codec == null)
+                    {
+                        throw new StudioException(StudioMessageCode.TrainingImageProcessingFailed, Path.GetFileName(source));
+                    }
+                    using SKBitmap original = SKBitmap.Decode(codec);
                     if (original == null)
                     {
                         throw new StudioException(StudioMessageCode.TrainingImageProcessingFailed, Path.GetFileName(source));
                     }
-                    using SKBitmap result = new(original.Width, original.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+                    SKSizeI size = ImageOrientation.GetSize(codec.EncodedOrigin, original.Width, original.Height);
+                    using SKBitmap result = new(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
                     using SKImage image = SKImage.FromBitmap(original);
                     using (SKCanvas canvas = new(result))
                     {
                         canvas.Clear(color);
+                        // The saved PNG has no EXIF data, so turn the pixels the way the photo is shown.
+                        canvas.SetMatrix(ImageOrientation.GetMatrix(codec.EncodedOrigin, size.Width, size.Height));
                         canvas.DrawImage(image, 0, 0, SKSamplingOptions.Default, null);
                     }
                     token.ThrowIfCancellationRequested();
@@ -365,7 +375,11 @@ namespace Eidolon.Core.Infrastructure
         {
             remainingTime = TimeSpan.Zero;
             string[] parts = value.Split(':');
-            if (parts.Length != 2 && parts.Length != 3)
+            if (parts.Length < 2)
+            {
+                return false;
+            }
+            if (parts.Length > 3)
             {
                 return false;
             }

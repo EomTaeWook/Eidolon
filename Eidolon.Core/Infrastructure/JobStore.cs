@@ -846,18 +846,76 @@ namespace Eidolon.Core.Infrastructure
                 }
                 List<string> targets = paths.Select(path => ValidateImagePath(root, path))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                HashSet<string> metadataBackups = new(StringComparer.OrdinalIgnoreCase);
                 foreach (string target in targets)
                 {
                     token.ThrowIfCancellationRequested();
                     EnsureRegularFile(target);
                     EnsureRegularFile(Path.ChangeExtension(target, ".json"));
+                    string backupPath = Path.ChangeExtension(target, ".json.bak");
+                    if (IsMetadataBackup(target, backupPath) == true)
+                    {
+                        metadataBackups.Add(backupPath);
+                    }
                 }
                 foreach (string target in targets)
                 {
                     token.ThrowIfCancellationRequested();
                     File.Delete(target);
                     File.Delete(Path.ChangeExtension(target, ".json"));
+                    string backupPath = Path.ChangeExtension(target, ".json.bak");
+                    if (metadataBackups.Contains(backupPath) == true)
+                    {
+                        File.Delete(backupPath);
+                    }
                 }
+            }
+        }
+
+        // Connecting an image to its multi-view collection leaves the previous metadata in a backup. Any other file with that name belongs to the user.
+        private bool IsMetadataBackup(string imagePath, string backupPath)
+        {
+            if (File.Exists(backupPath) == false)
+            {
+                return false;
+            }
+            try
+            {
+                if ((File.GetAttributes(backupPath) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return false;
+                }
+                GenerationMetadata current = ReadGenerationMetadata(imagePath);
+                if (current == null)
+                {
+                    return false;
+                }
+                if (string.IsNullOrEmpty(current.SourceJobId) == true)
+                {
+                    return false;
+                }
+                GenerationMetadata previous = _json.Read<GenerationMetadata>(backupPath);
+                if (previous.Format != GenerationMetadata.DocumentFormat)
+                {
+                    return false;
+                }
+                if (previous.SourceJobId != current.SourceJobId)
+                {
+                    return false;
+                }
+                if (previous.AssetCollectionId != current.AssetCollectionId)
+                {
+                    return true;
+                }
+                if (previous.AssetFrameNumber != current.AssetFrameNumber)
+                {
+                    return true;
+                }
+                return previous.AssetFrameLabel != current.AssetFrameLabel;
+            }
+            catch (Exception error) when (error is StudioException or IOException or UnauthorizedAccessException)
+            {
+                return false;
             }
         }
 
@@ -867,9 +925,12 @@ namespace Eidolon.Core.Infrastructure
             {
                 throw new StudioException(StudioMessageCode.InvalidJobImagePath);
             }
-            if (File.Exists(path) == true && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            if (File.Exists(path) == true)
             {
-                throw new StudioException(StudioMessageCode.InvalidJobImagePath);
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new StudioException(StudioMessageCode.InvalidJobImagePath);
+                }
             }
         }
 
@@ -904,10 +965,12 @@ namespace Eidolon.Core.Infrastructure
             foreach (FileInfo file in new DirectoryInfo(root).EnumerateFiles("*", SearchOption.TopDirectoryOnly))
             {
                 token.ThrowIfCancellationRequested();
-                if (string.Equals(file.Extension, ".png", StringComparison.OrdinalIgnoreCase) == true
-                    && (file.Attributes & FileAttributes.ReparsePoint) == 0)
+                if (string.Equals(file.Extension, ".png", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    files.Add(file);
+                    if ((file.Attributes & FileAttributes.ReparsePoint) == 0)
+                    {
+                        files.Add(file);
+                    }
                 }
             }
             return files.OrderByDescending(file => file.CreationTimeUtc)
@@ -920,7 +983,7 @@ namespace Eidolon.Core.Infrastructure
             {
                 foreach (AssetCollection collection in LoadAssetCollections(token))
                 {
-                    if (collection.State == JobState.Preparing || collection.State == JobState.Running)
+                    if (IsUnfinished(collection.State) == true)
                     {
                         collection.State = JobState.Interrupted;
                         foreach (AssetFrame frame in collection.Frames.Where(frame => frame.State == JobState.Running))
@@ -933,7 +996,7 @@ namespace Eidolon.Core.Infrastructure
                 foreach (JobHeader header in ReadHeaders(token))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (header.State == JobState.Preparing || header.State == JobState.Running)
+                    if (IsUnfinished(header.State) == true)
                     {
                         JobRecord job = Load(header.Id);
                         job.State = JobState.Interrupted;
@@ -943,6 +1006,15 @@ namespace Eidolon.Core.Infrastructure
                     }
                 }
             }
+        }
+
+        private bool IsUnfinished(JobState state)
+        {
+            if (state == JobState.Preparing)
+            {
+                return true;
+            }
+            return state == JobState.Running;
         }
 
         public void MigrateGenerationMetadata(string generationDirectory, CancellationToken token)
@@ -1229,9 +1301,12 @@ namespace Eidolon.Core.Infrastructure
             }
             finally
             {
-                if (metadataWritten == true && imagePublished == false)
+                if (metadataWritten == true)
                 {
-                    File.Delete(metadataPath);
+                    if (imagePublished == false)
+                    {
+                        File.Delete(metadataPath);
+                    }
                 }
                 if (File.Exists(temporary) == true)
                 {

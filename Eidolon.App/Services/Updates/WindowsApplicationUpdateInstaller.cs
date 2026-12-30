@@ -96,13 +96,21 @@ namespace Eidolon.App.Services
             {
                 ApplicationUpdateMessageCode failureCode = ApplicationUpdateMessageCode.ReplaceFailed;
                 Exception failure = exception;
+                bool needsRestore = replaced;
                 if (replaced == true)
                 {
                     failureCode = ApplicationUpdateMessageCode.LaunchFailed;
+                }
+                else if (backup != null)
+                {
+                    // The replacement can fail after the installed file was already moved to the backup name.
+                    needsRestore = File.Exists(backup);
+                }
+                if (needsRestore == true)
+                {
                     try
                     {
-                        File.Replace(backup, manifest.InstallPath, null);
-                        backup = null;
+                        RestoreInstalledFile(backup, manifest.InstallPath);
                     }
                     catch (Exception restorationException)
                     {
@@ -132,6 +140,23 @@ namespace Eidolon.App.Services
                     Files.TryDeleteFile(incoming);
                 }
             }
+        }
+
+        private void RestoreInstalledFile(string backup, string installPath)
+        {
+            if (File.Exists(installPath) == true)
+            {
+                try
+                {
+                    File.Replace(backup, installPath, null);
+                    return;
+                }
+                catch (IOException) when (File.Exists(installPath) == false)
+                {
+                    // Windows can remove the target and then fail to rename the backup, which keeps its own name.
+                }
+            }
+            File.Move(backup, installPath);
         }
     }
 }

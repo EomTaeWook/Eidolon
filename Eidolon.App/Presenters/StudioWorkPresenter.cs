@@ -23,6 +23,7 @@ namespace Eidolon.App.Presenters
         private string _scheduledTitle;
         private bool _scheduledReady;
         private bool _scheduledExecuting;
+        private WorkRequest _scheduledRequest;
 
         public bool HasScheduledWork
         {
@@ -185,7 +186,11 @@ namespace Eidolon.App.Presenters
                 await Task.Delay(TimeSpan.FromMilliseconds(600), token);
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (token.IsCancellationRequested == true || _closing == true)
+                    if (token.IsCancellationRequested == true)
+                    {
+                        return;
+                    }
+                    if (_closing == true)
                     {
                         return;
                     }
@@ -200,7 +205,15 @@ namespace Eidolon.App.Presenters
 
         private void EnqueueScheduled()
         {
-            if (_scheduledReady == false || _queue.IsIdle == false || _closing == true)
+            if (_scheduledReady == false)
+            {
+                return;
+            }
+            if (_queue.IsIdle == false)
+            {
+                return;
+            }
+            if (_closing == true)
             {
                 return;
             }
@@ -212,20 +225,7 @@ namespace Eidolon.App.Presenters
             _scheduledTitle = null;
             _scheduledReady = false;
             _scheduledExecuting = true;
-            Enqueue(title, token => ExecuteScheduledAsync(action, token));
-        }
-
-        private async Task ExecuteScheduledAsync(Func<CancellationToken, Task> action, CancellationToken token)
-        {
-            try
-            {
-                await action(token);
-            }
-            finally
-            {
-                _scheduledExecuting = false;
-                QueueChanged?.Invoke();
-            }
+            _scheduledRequest = Enqueue(title, action);
         }
 
         // 실행 직전에 취소된 요청은 작업자 스레드에서 폐기되므로 기록은 UI 스레드에서 남긴다.
@@ -241,6 +241,13 @@ namespace Eidolon.App.Presenters
 
         private void RecordFinished(WorkRequest request, StudioWorkState state, Exception failure)
         {
+            // Every request ends here, also one that was discarded or cancelled before its action started.
+            if (request == _scheduledRequest)
+            {
+                _scheduledExecuting = false;
+                _scheduledRequest = null;
+                QueueChanged?.Invoke();
+            }
             _recentWorks.Insert(0, new FinishedWork(request.Id, request.Title, state, failure));
             if (_recentWorks.Count > MaximumRecentWorks)
             {

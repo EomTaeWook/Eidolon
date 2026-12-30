@@ -27,15 +27,6 @@ namespace Eidolon.App.ViewModels
         private bool _hasCheckedAgent;
         private CancellationTokenSource _agentStatusCancellationTokenSource;
         private Task _agentStatusTask = Task.CompletedTask;
-        private ModelingAgentStatus _gptWslSearchStatus = ModelingAgentStatus.Unknown;
-        private string _detectedGptWslDistribution = string.Empty;
-        private ModelingAgentStatus _detectedGptWslAgentStatus = ModelingAgentStatus.Unknown;
-        private ModelingAgentStatus _wslAgentStatus = ModelingAgentStatus.Unknown;
-        private string _selectedWslDistribution;
-        private bool _hasWslDistributionList;
-        private bool _isListingWslDistributions;
-        private CancellationTokenSource _wslStatusCancellationTokenSource;
-        private Task _wslStatusTask = Task.CompletedTask;
         private string _sourceProjectPath = string.Empty;
         private string _partsProjectPath = string.Empty;
         private string _instructions = string.Empty;
@@ -230,9 +221,6 @@ namespace Eidolon.App.ViewModels
                 {
                     Raise(nameof(IsCodexAgent));
                     Raise(nameof(SelectedModelingAgentIndex));
-                    CancelWslStatusCheck();
-                    _wslAgentStatus = ModelingAgentStatus.Unknown;
-                    _isListingWslDistributions = false;
                     CancelAgentStatusCheck();
                     _agentStatus = ModelingAgentStatus.Unknown;
                     _checkedAgentExecutablePath = string.Empty;
@@ -258,7 +246,7 @@ namespace Eidolon.App.ViewModels
         {
             get
             {
-                switch (GetDisplayedAgentStatus())
+                switch (_agentStatus)
                 {
                     case ModelingAgentStatus.Checking:
                         return _strings.GetString("EidolonText812");
@@ -298,11 +286,11 @@ namespace Eidolon.App.ViewModels
         {
             get
             {
-                if (GetDisplayedAgentStatus() == ModelingAgentStatus.Checking)
+                if (_agentStatus == ModelingAgentStatus.Checking)
                 {
                     return false;
                 }
-                return GetDisplayedAgentStatus() != ModelingAgentStatus.Ready;
+                return _agentStatus != ModelingAgentStatus.Ready;
             }
         }
 
@@ -324,7 +312,7 @@ namespace Eidolon.App.ViewModels
             {
                 if (IsCodexAgent == true)
                 {
-                    if (GetDisplayedAgentStatus() == ModelingAgentStatus.Missing)
+                    if (_agentStatus == ModelingAgentStatus.Missing)
                     {
                         return "https://developers.openai.com/codex/quickstart";
                     }
@@ -350,185 +338,6 @@ namespace Eidolon.App.ViewModels
             private set;
         }
 
-        public bool IsWslSupported
-        {
-            get
-            {
-                return OperatingSystem.IsWindows();
-            }
-        }
-
-        public bool ShowWslDetails
-        {
-            get
-            {
-                if (IsWslSupported == false)
-                {
-                    return false;
-                }
-                return IsCodexAgent == false;
-            }
-        }
-
-        public bool ShowGptWslReadOnly
-        {
-            get
-            {
-                if (IsCodexAgent == false)
-                {
-                    return false;
-                }
-                if (_agentStatus == ModelingAgentStatus.Ready)
-                {
-                    return false;
-                }
-                if (_agentStatus == ModelingAgentStatus.Unknown)
-                {
-                    return false;
-                }
-                if (_agentStatus == ModelingAgentStatus.Checking)
-                {
-                    return false;
-                }
-                return string.IsNullOrEmpty(_detectedGptWslDistribution) == false;
-            }
-        }
-
-        public string AgentLocationCaption
-        {
-            get
-            {
-                if (ShowGptWslReadOnly == true)
-                {
-                    return "WSL · " + _detectedGptWslDistribution;
-                }
-                if (OperatingSystem.IsWindows() == true)
-                {
-                    if (IsCodexAgent == true)
-                    {
-                        if (_agentStatus != ModelingAgentStatus.Ready)
-                        {
-                            if (_agentStatus == ModelingAgentStatus.LoginRequired)
-                            {
-                                return "Windows";
-                            }
-                            return "Windows / WSL";
-                        }
-                    }
-                    return "Windows";
-                }
-                if (OperatingSystem.IsMacOS() == true)
-                {
-                    return "macOS";
-                }
-                return "CLI";
-            }
-        }
-
-        public ObservableCollection<string> WslDistributions
-        {
-            get;
-        } = new ObservableCollection<string>();
-
-        public string SelectedWslDistribution
-        {
-            get
-            {
-                return _selectedWslDistribution;
-            }
-            set
-            {
-                if (Set(ref _selectedWslDistribution, value) == true)
-                {
-                    CancelWslStatusCheck();
-                    _wslAgentStatus = ModelingAgentStatus.Unknown;
-                    _isListingWslDistributions = false;
-                    RefreshCommands();
-                }
-            }
-        }
-
-        public bool HasWslDistributionSelection
-        {
-            get
-            {
-                if (IsWslSupported == false)
-                {
-                    return false;
-                }
-                if (_closed == true)
-                {
-                    return false;
-                }
-                if (Session.IsClosing == true)
-                {
-                    return false;
-                }
-                return WslDistributions.Contains(SelectedWslDistribution);
-            }
-        }
-
-        public string WslStatusCaption
-        {
-            get
-            {
-                switch (_wslAgentStatus)
-                {
-                    case ModelingAgentStatus.Unknown:
-                        if (_hasWslDistributionList == true)
-                        {
-                            if (WslDistributions.Count == 0)
-                            {
-                                return _strings.GetString("EidolonText825");
-                            }
-                        }
-                        return string.Empty;
-                    case ModelingAgentStatus.Checking:
-                        if (_isListingWslDistributions == true)
-                        {
-                            return _strings.GetString("EidolonText378");
-                        }
-                        return _strings.GetString("EidolonText812");
-                    case ModelingAgentStatus.Missing:
-                        if (IsCodexAgent == true)
-                        {
-                            return _strings.GetString("EidolonText808");
-                        }
-                        return _strings.GetString("EidolonText810");
-                    case ModelingAgentStatus.LoginRequired:
-                        if (IsCodexAgent == true)
-                        {
-                            return _strings.GetString("EidolonText809");
-                        }
-                        return _strings.GetString("EidolonText811");
-                    case ModelingAgentStatus.Ready:
-                        return _strings.GetString("EidolonText824");
-                    default:
-                        return _strings.GetString("EidolonText813");
-                }
-            }
-        }
-
-        public bool HasWslStatusCaption
-        {
-            get
-            {
-                return string.IsNullOrEmpty(WslStatusCaption) == false;
-            }
-        }
-
-        public AsyncCommand RefreshWslDistributionsCommand
-        {
-            get;
-            private set;
-        }
-
-        public AsyncCommand RefreshWslAgentStatusCommand
-        {
-            get;
-            private set;
-        }
-
         public IReadOnlyList<ModelingImageItem> DirectionImages
         {
             get;
@@ -548,12 +357,6 @@ namespace Eidolon.App.ViewModels
         }
 
         public AsyncCommand RemoveDirectionImageCommand
-        {
-            get;
-            private set;
-        }
-
-        public AsyncCommand LoadCollectionCommand
         {
             get;
             private set;
@@ -665,8 +468,6 @@ namespace Eidolon.App.ViewModels
             _agentStatusChecker = agentStatusChecker;
             RefreshAgentStatusCommand = Command(RefreshAgentStatusAsync, () => Session.IsClosing == false);
             OpenAgentGuidanceCommand = Command(() => _dialogs.OpenLinkAsync(AgentGuidanceUrl), () => Session.IsClosing == false);
-            RefreshWslDistributionsCommand = Command(RefreshWslDistributionsAsync, () => IsWslSupported);
-            RefreshWslAgentStatusCommand = Command(RefreshWslAgentStatusAsync, () => HasWslDistributionSelection);
             SingleImage = new ModelingImageItem("reference", "EidolonText746", strings);
             DirectionImages = new ModelingImageItem[]
             {
@@ -692,14 +493,6 @@ namespace Eidolon.App.ViewModels
                 return Task.CompletedTask;
             }, () => Session.CanEditGenerationInputs, OnCommandError);
             _commands.Add(RemoveDirectionImageCommand);
-            LoadCollectionCommand = Command(LoadCollectionAsync, () =>
-            {
-                if (Session.CanEditGenerationInputs == false)
-                {
-                    return false;
-                }
-                return SelectedCollection != null;
-            });
             PickReferenceCommand = Command(PickReferenceAsync, () => Session.CanEditGenerationInputs);
             ClearReferenceCommand = Command(() =>
             {
@@ -1515,6 +1308,15 @@ namespace Eidolon.App.ViewModels
             {
                 return;
             }
+            foreach (ModelingImageItem imageItem in DirectionImages.Concat(AdditionalDirectionImages))
+            {
+                if (imageItem.IsFromCollection == true)
+                {
+                    // Views of the collection chosen before must not mix with this one. Images picked by the user stay, also while they are loading.
+                    imageItem.SetImage(string.Empty, null);
+                }
+            }
+            RefreshCommands();
             foreach (AssetFrame frame in collection.Frames.OrderBy(frame => frame.Number))
             {
                 if (_closed == true)
@@ -1550,6 +1352,7 @@ namespace Eidolon.App.ViewModels
                 {
                     return;
                 }
+                imageItem.IsFromCollection = true;
             }
         }
 
@@ -2347,151 +2150,6 @@ namespace Eidolon.App.ViewModels
             RefreshCommands();
         }
 
-        private Task RefreshWslDistributionsAsync()
-        {
-            return StartWslStatusCheck(true);
-        }
-
-        private Task RefreshWslAgentStatusAsync()
-        {
-            if (HasWslDistributionSelection == false)
-            {
-                return Task.CompletedTask;
-            }
-            return StartWslStatusCheck(false);
-        }
-
-        private Task StartWslStatusCheck(bool listDistributions)
-        {
-            if (IsWslSupported == false)
-            {
-                return Task.CompletedTask;
-            }
-            if (_closed == true)
-            {
-                return Task.CompletedTask;
-            }
-            if (Session.IsClosing == true)
-            {
-                return Task.CompletedTask;
-            }
-            Task previousTask = _wslStatusTask;
-            CancelWslStatusCheck();
-            CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(Session.Lifetime);
-            _wslStatusCancellationTokenSource = cancellationTokenSource;
-            _isListingWslDistributions = listDistributions;
-            _wslAgentStatus = ModelingAgentStatus.Checking;
-            _wslStatusTask = CheckWslStatusAsync(previousTask, listDistributions, SelectedModelingAgent, SelectedWslDistribution, cancellationTokenSource);
-            RefreshCommands();
-            return _wslStatusTask;
-        }
-
-        private async Task CheckWslStatusAsync(Task previousTask, bool listDistributions, ModelingAgent agent, string distribution, CancellationTokenSource cancellationTokenSource)
-        {
-            try
-            {
-                await previousTask;
-                cancellationTokenSource.Token.ThrowIfCancellationRequested();
-                if (listDistributions == true)
-                {
-                    List<string> distributions = await _agentStatusChecker.ListWslDistributionsAsync(cancellationTokenSource.Token);
-                    cancellationTokenSource.Token.ThrowIfCancellationRequested();
-                    if (IsCurrentWslStatusCheck(agent, cancellationTokenSource) == false)
-                    {
-                        return;
-                    }
-                    foreach (string existingDistribution in WslDistributions.ToArray())
-                    {
-                        if (distributions.Contains(existingDistribution, StringComparer.Ordinal) == false)
-                        {
-                            WslDistributions.Remove(existingDistribution);
-                        }
-                    }
-                    foreach (string registeredDistribution in distributions)
-                    {
-                        if (WslDistributions.Contains(registeredDistribution) == false)
-                        {
-                            WslDistributions.Add(registeredDistribution);
-                        }
-                    }
-                    if (WslDistributions.Contains(_selectedWslDistribution) == false)
-                    {
-                        _selectedWslDistribution = null;
-                        Raise(nameof(SelectedWslDistribution));
-                    }
-                    _hasWslDistributionList = true;
-                    _wslAgentStatus = ModelingAgentStatus.Unknown;
-                }
-                else
-                {
-                    ModelingAgentStatus status = await _agentStatusChecker.CheckWslAsync(agent, distribution, cancellationTokenSource.Token);
-                    cancellationTokenSource.Token.ThrowIfCancellationRequested();
-                    if (IsCurrentWslStatusCheck(agent, cancellationTokenSource) == false)
-                    {
-                        return;
-                    }
-                    if (SelectedWslDistribution != distribution)
-                    {
-                        return;
-                    }
-                    _wslAgentStatus = status;
-                }
-                RefreshCommands();
-            }
-            catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested == true)
-            {
-            }
-            catch (TimeoutException)
-            {
-                if (IsCurrentWslStatusCheck(agent, cancellationTokenSource) == true)
-                {
-                    _wslAgentStatus = ModelingAgentStatus.TimedOut;
-                    RefreshCommands();
-                }
-            }
-            catch (Exception)
-            {
-                if (IsCurrentWslStatusCheck(agent, cancellationTokenSource) == true)
-                {
-                    _wslAgentStatus = ModelingAgentStatus.Failed;
-                    RefreshCommands();
-                }
-            }
-            finally
-            {
-                if (_wslStatusCancellationTokenSource == cancellationTokenSource)
-                {
-                    _wslStatusCancellationTokenSource = null;
-                    _isListingWslDistributions = false;
-                }
-                cancellationTokenSource.Dispose();
-            }
-        }
-
-        private bool IsCurrentWslStatusCheck(ModelingAgent agent, CancellationTokenSource cancellationTokenSource)
-        {
-            if (_closed == true)
-            {
-                return false;
-            }
-            if (Session.IsClosing == true)
-            {
-                return false;
-            }
-            if (_wslStatusCancellationTokenSource != cancellationTokenSource)
-            {
-                return false;
-            }
-            return SelectedModelingAgent == agent;
-        }
-
-        private void CancelWslStatusCheck()
-        {
-            CancellationTokenSource cancellationTokenSource = _wslStatusCancellationTokenSource;
-            _wslStatusCancellationTokenSource = null;
-            cancellationTokenSource?.Cancel();
-        }
-
         private Task RefreshAgentStatusAsync()
         {
             if (_closed == true)
@@ -2508,9 +2166,6 @@ namespace Eidolon.App.ViewModels
             _agentStatusCancellationTokenSource = cancellationTokenSource;
             _agentConfiguredPath = Session.Settings.CodexExecutablePath;
             _agentStatus = ModelingAgentStatus.Checking;
-            _gptWslSearchStatus = ModelingAgentStatus.Unknown;
-            _detectedGptWslDistribution = string.Empty;
-            _detectedGptWslAgentStatus = ModelingAgentStatus.Unknown;
             _hasCheckedAgent = true;
             _agentStatusTask = CheckAgentStatusAsync(previousTask, SelectedModelingAgent, _agentConfiguredPath, cancellationTokenSource);
             RefreshCommands();
@@ -2538,21 +2193,6 @@ namespace Eidolon.App.ViewModels
                         status = ModelingAgentStatus.TimedOut;
                     }
                 }
-                (ModelingAgentStatus SearchStatus, string Distribution, ModelingAgentStatus AgentStatus) wslResult = (ModelingAgentStatus.Unknown, string.Empty, ModelingAgentStatus.Unknown);
-                if (agent == ModelingAgent.Codex)
-                {
-                    if (OperatingSystem.IsWindows() == true)
-                    {
-                        try
-                        {
-                            wslResult = await FindGptWslAsync(status != ModelingAgentStatus.Ready, searchCancellation.Token);
-                        }
-                        catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested == false)
-                        {
-                            wslResult = (ModelingAgentStatus.TimedOut, string.Empty, ModelingAgentStatus.Unknown);
-                        }
-                    }
-                }
                 cancellationTokenSource.Token.ThrowIfCancellationRequested();
                 if (IsCurrentAgentStatusCheck(agent, configuredPath, cancellationTokenSource) == false)
                 {
@@ -2560,9 +2200,6 @@ namespace Eidolon.App.ViewModels
                 }
                 _checkedAgentExecutablePath = executablePath;
                 _agentStatus = status;
-                _gptWslSearchStatus = wslResult.SearchStatus;
-                _detectedGptWslDistribution = wslResult.Distribution;
-                _detectedGptWslAgentStatus = wslResult.AgentStatus;
                 RefreshCommands();
             }
             catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested == true)
@@ -2573,7 +2210,6 @@ namespace Eidolon.App.ViewModels
                 if (IsCurrentAgentStatusCheck(agent, configuredPath, cancellationTokenSource) == true)
                 {
                     _agentStatus = ModelingAgentStatus.TimedOut;
-                    _gptWslSearchStatus = ModelingAgentStatus.TimedOut;
                     RefreshCommands();
                 }
             }
@@ -2593,101 +2229,6 @@ namespace Eidolon.App.ViewModels
                 }
                 cancellationTokenSource.Dispose();
             }
-        }
-
-        private async Task<(ModelingAgentStatus SearchStatus, string Distribution, ModelingAgentStatus AgentStatus)> FindGptWslAsync(bool inspectAgents, CancellationToken cancellationToken)
-        {
-            string detectedDistribution = string.Empty;
-            ModelingAgentStatus searchStatus = ModelingAgentStatus.Missing;
-            try
-            {
-                List<string> distributions = await _agentStatusChecker.ListWslDistributionsAsync(cancellationToken);
-                if (inspectAgents == false)
-                {
-                    return (ModelingAgentStatus.Unknown, string.Empty, ModelingAgentStatus.Unknown);
-                }
-                foreach (string distribution in distributions.Distinct(StringComparer.OrdinalIgnoreCase))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (distribution.Equals("docker-desktop", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        continue;
-                    }
-                    if (distribution.Equals("docker-desktop-data", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        continue;
-                    }
-                    ModelingAgentStatus status = await _agentStatusChecker.CheckWslAsync(ModelingAgent.Codex, distribution, cancellationToken, distributions);
-                    if (status == ModelingAgentStatus.Ready)
-                    {
-                        return (ModelingAgentStatus.Ready, distribution, status);
-                    }
-                    if (status == ModelingAgentStatus.LoginRequired)
-                    {
-                        if (string.IsNullOrEmpty(detectedDistribution) == true)
-                        {
-                            detectedDistribution = distribution;
-                        }
-                        continue;
-                    }
-                    if (status != ModelingAgentStatus.Missing)
-                    {
-                        searchStatus = status;
-                    }
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                if (string.IsNullOrEmpty(detectedDistribution) == true)
-                {
-                    throw;
-                }
-            }
-            catch (TimeoutException)
-            {
-                searchStatus = ModelingAgentStatus.TimedOut;
-            }
-            catch (Exception)
-            {
-                searchStatus = ModelingAgentStatus.Failed;
-            }
-            if (string.IsNullOrEmpty(detectedDistribution) == false)
-            {
-                return (ModelingAgentStatus.Ready, detectedDistribution, ModelingAgentStatus.LoginRequired);
-            }
-            return (searchStatus, string.Empty, ModelingAgentStatus.Unknown);
-        }
-
-        private ModelingAgentStatus GetDisplayedAgentStatus()
-        {
-            if (IsCodexAgent == false)
-            {
-                return _agentStatus;
-            }
-            if (_agentStatus == ModelingAgentStatus.Ready)
-            {
-                return _agentStatus;
-            }
-            if (_agentStatus == ModelingAgentStatus.Checking)
-            {
-                return _agentStatus;
-            }
-            if (_agentStatus == ModelingAgentStatus.Unknown)
-            {
-                return _agentStatus;
-            }
-            if (string.IsNullOrEmpty(_detectedGptWslDistribution) == false)
-            {
-                return _detectedGptWslAgentStatus;
-            }
-            if (OperatingSystem.IsWindows() == true)
-            {
-                if (_agentStatus == ModelingAgentStatus.Missing)
-                {
-                    return _gptWslSearchStatus;
-                }
-            }
-            return _agentStatus;
         }
 
         private string FindAgentExecutable(ModelingAgent agent, string configuredPath)
@@ -2742,13 +2283,6 @@ namespace Eidolon.App.ViewModels
             }
             if (Navigation.IsModelingView == false)
             {
-                if (_wslStatusCancellationTokenSource != null)
-                {
-                    CancelWslStatusCheck();
-                    _wslAgentStatus = ModelingAgentStatus.Unknown;
-                    _isListingWslDistributions = false;
-                    RefreshCommands();
-                }
                 if (_agentStatusCancellationTokenSource != null)
                 {
                     CancelAgentStatusCheck();
@@ -2792,12 +2326,6 @@ namespace Eidolon.App.ViewModels
 
         protected override void RefreshCommands()
         {
-            Raise(nameof(AgentLocationCaption));
-            Raise(nameof(ShowGptWslReadOnly));
-            Raise(nameof(ShowWslDetails));
-            Raise(nameof(WslStatusCaption));
-            Raise(nameof(HasWslStatusCaption));
-            Raise(nameof(HasWslDistributionSelection));
             Raise(nameof(AgentStatusCaption));
             Raise(nameof(HasAgentStatusCaption));
             Raise(nameof(HasAgentGuidance));
@@ -2850,7 +2378,6 @@ namespace Eidolon.App.ViewModels
         public async Task CloseAsync()
         {
             _closed = true;
-            CancelWslStatusCheck();
             CancelAgentStatusCheck();
             IsCollectionPickerOpen = false;
             ClearCollectionChoices();
@@ -2860,7 +2387,7 @@ namespace Eidolon.App.ViewModels
             }
             try
             {
-                await Task.WhenAll(DirectionImages.Concat(AdditionalDirectionImages).Prepend(SingleImage).Select(imageItem => imageItem.ImageLoadTask).Prepend(_collectionsLoadTask).Prepend(_collectionThumbnailLoadTask).Prepend(_agentStatusTask).Prepend(_wslStatusTask).Prepend(_versionsLoadTask));
+                await Task.WhenAll(DirectionImages.Concat(AdditionalDirectionImages).Prepend(SingleImage).Select(imageItem => imageItem.ImageLoadTask).Prepend(_collectionsLoadTask).Prepend(_collectionThumbnailLoadTask).Prepend(_agentStatusTask).Prepend(_versionsLoadTask));
             }
             catch (OperationCanceledException) when (Session.IsClosing == true)
             {
@@ -2870,7 +2397,6 @@ namespace Eidolon.App.ViewModels
         public override void Dispose()
         {
             _closed = true;
-            CancelWslStatusCheck();
             CancelAgentStatusCheck();
             IsCollectionPickerOpen = false;
             ClearCollectionChoices();

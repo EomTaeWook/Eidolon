@@ -118,14 +118,6 @@ namespace Eidolon.App.ViewModels
             }
         }
 
-        public string TrainingSpeedDescription
-        {
-            get
-            {
-                return _strings.Format("EidolonText331", TrainingPreset.QuickMaxSteps, TrainingPreset.MaxSteps);
-            }
-        }
-
         public string TrainingSpeedCaption
         {
             get
@@ -318,9 +310,12 @@ namespace Eidolon.App.ViewModels
 
         private StudioMessageCode TrainingInputIssue()
         {
-            if (ContinueTraining == true && Assets.SelectedResumeLora == null)
+            if (ContinueTraining == true)
             {
-                return StudioMessageCode.LoraRequired;
+                if (Assets.SelectedResumeLora == null)
+                {
+                    return StudioMessageCode.LoraRequired;
+                }
             }
             if (Assets.SelectedModel == null)
             {
@@ -335,12 +330,24 @@ namespace Eidolon.App.ViewModels
             {
                 return identityIssue;
             }
-            if (TrainingSteps != decimal.Truncate(TrainingSteps) || TrainingSteps < TrainingPreset.MinimumSteps ||
-                TrainingSteps > TrainingPreset.MaximumSteps)
+            if (AreTrainingStepsValid() == false)
             {
                 return StudioMessageCode.InvalidTrainingSteps;
             }
             return StudioMessageCode.None;
+        }
+
+        private bool AreTrainingStepsValid()
+        {
+            if (TrainingSteps != decimal.Truncate(TrainingSteps))
+            {
+                return false;
+            }
+            if (TrainingSteps < TrainingPreset.MinimumSteps)
+            {
+                return false;
+            }
+            return TrainingSteps <= TrainingPreset.MaximumSteps;
         }
 
         private StudioMessageCode TrainingIdentityIssue()
@@ -422,15 +429,16 @@ namespace Eidolon.App.ViewModels
             {
                 return Task.CompletedTask;
             }
-            if (TrainingSteps != decimal.Truncate(TrainingSteps) || TrainingSteps < TrainingPreset.MinimumSteps ||
-                TrainingSteps > TrainingPreset.MaximumSteps)
+            if (AreTrainingStepsValid() == false)
             {
-                throw new StudioException(StudioMessageCode.InvalidTrainingSteps,
-                    TrainingPreset.MinimumSteps, TrainingPreset.MaximumSteps);
+                throw new StudioException(StudioMessageCode.InvalidTrainingSteps, TrainingPreset.MinimumSteps, TrainingPreset.MaximumSteps);
             }
-            if (ContinueTraining == true && Assets.SelectedResumeLora == null)
+            if (ContinueTraining == true)
             {
-                throw new InvalidOperationException(_strings.GetString("EidolonText260"));
+                if (Assets.SelectedResumeLora == null)
+                {
+                    throw new InvalidOperationException(_strings.GetString("EidolonText260"));
+                }
             }
             TrainingInput input = CreateTrainingInput();
             DesktopSettings settings = Session.CreateActiveSettings(Session.Settings);
@@ -465,9 +473,12 @@ namespace Eidolon.App.ViewModels
                 Description = TrainingDescription,
                 Steps = decimal.ToInt32(TrainingSteps)
             };
-            if (ContinueTraining == true && Assets.SelectedResumeLora != null)
+            if (ContinueTraining == true)
             {
-                input.ResumeLora = Assets.SelectedResumeLora.Asset.Copy();
+                if (Assets.SelectedResumeLora != null)
+                {
+                    input.ResumeLora = Assets.SelectedResumeLora.Asset.Copy();
+                }
             }
             return input;
         }
@@ -702,10 +713,12 @@ namespace Eidolon.App.ViewModels
                     }
                 }
             }
-            if (args.PropertyName == nameof(Assets.SelectedModel)
-                || args.PropertyName == nameof(Assets.SelectedResumeLora))
+            switch (args.PropertyName)
             {
-                RefreshTrainingSetup();
+                case nameof(Assets.SelectedModel):
+                case nameof(Assets.SelectedResumeLora):
+                    RefreshTrainingSetup();
+                    break;
             }
         }
 
@@ -725,10 +738,13 @@ namespace Eidolon.App.ViewModels
                 _trainingRemainingTime = progress.EstimatedRemainingTime;
                 Raise(nameof(TrainingRemainingText));
             }
-            if (progress.Code == StudioMessageCode.RegisteringTrainedLora || progress.Code == StudioMessageCode.TrainingCompleted)
+            switch (progress.Code)
             {
-                _trainingRegistering = true;
-                RefreshTrainingState();
+                case StudioMessageCode.RegisteringTrainedLora:
+                case StudioMessageCode.TrainingCompleted:
+                    _trainingRegistering = true;
+                    RefreshTrainingState();
+                    break;
             }
         }
 
@@ -751,7 +767,6 @@ namespace Eidolon.App.ViewModels
                 group.Localize();
             }
             Raise(nameof(TrainingImageSummary));
-            Raise(nameof(TrainingSpeedDescription));
             Raise(nameof(TrainingSpeedCaption));
             Workflow.Localize();
             RefreshTrainingState();

@@ -6,7 +6,6 @@ namespace Eidolon.App.ViewModels
         private int _selectedEnvironmentTab;
         private int _selectedSettingsTab;
         private int _selectedEngineToolTab;
-        public AsyncCommand ShowEditingCommand { get; private set; }
         public AsyncCommand ShowGenerationCommand { get; private set; }
         public AsyncCommand ShowResultsCommand { get; private set; }
         public AsyncCommand ShowTrainingCommand { get; private set; }
@@ -169,7 +168,6 @@ namespace Eidolon.App.ViewModels
         {
             _navigate = navigate;
             ShowGenerationCommand = new AsyncCommand(() => NavigateAsync(0), () => true, onError);
-            ShowEditingCommand = new AsyncCommand(() => NavigateAsync(1), () => true, onError);
             ShowResultsCommand = new AsyncCommand(() => NavigateAsync(6), () => true, onError);
             ShowTrainingCommand = new AsyncCommand(() => NavigateAsync(2), () => true, onError);
             ShowGenerationEnvironmentCommand = new AsyncCommand(() => NavigateAsync(3), () => true, onError);
@@ -208,11 +206,6 @@ namespace Eidolon.App.ViewModels
         internal Task OpenAssetCreationAsync()
         {
             return NavigateAsync(7);
-        }
-
-        internal Task OpenTrainingDataAsync()
-        {
-            return NavigateAsync(2);
         }
     }
 }

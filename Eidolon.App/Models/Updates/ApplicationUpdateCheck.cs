@@ -2,15 +2,13 @@ namespace Eidolon.App.Services
 {
     public class ApplicationUpdateCheck
     {
-        internal ApplicationUpdateCheck(string currentVersion, ApplicationUpdateRelease release, bool hasUpdate, ApplicationUpdateMessageCode installBlockedCode)
+        internal ApplicationUpdateCheck(ApplicationUpdateRelease release, bool hasUpdate, ApplicationUpdateMessageCode installBlockedCode)
         {
-            CurrentVersion = currentVersion;
             Release = release;
             HasUpdate = hasUpdate;
             InstallBlockedCode = installBlockedCode;
         }
 
-        public string CurrentVersion { get; }
         public ApplicationUpdateRelease Release { get; }
         public bool HasStableRelease
         {

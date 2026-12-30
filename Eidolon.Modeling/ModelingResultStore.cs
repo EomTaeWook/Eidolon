@@ -88,7 +88,7 @@ namespace Eidolon.Modeling
                 if (HasContent(recordedMaterialPath) == true)
                 {
                     // The image is useless without the material file that names it, and a painted material is incomplete without its image.
-                    if (ModelingMaterialFile.IsUsable(recordedMaterialPath) == true)
+                    if (ModelingMaterialFile.GetState(recordedMaterialPath) == ModelingMaterialState.Usable)
                     {
                         materialPath = recordedMaterialPath;
                         if (hasTexture == true)
@@ -98,8 +98,7 @@ namespace Eidolon.Modeling
                     }
                 }
             }
-            string[] renderPaths = ModelingService.RenderFileNames.Select(fileName => Path.Combine(draftDirectory, fileName)).ToArray();
-            return new ModelingResult(requestDirectory, projectPath, glbPath, renderPaths, triangleCount)
+            return new ModelingResult(requestDirectory, projectPath, glbPath, triangleCount)
             {
                 ObjPath = objPath,
                 MaterialPath = materialPath,

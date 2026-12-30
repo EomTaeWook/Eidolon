@@ -9,16 +9,6 @@ namespace Eidolon.Core.Infrastructure
         {
         }
 
-        public JsonObject Build(JobRecord job)
-        {
-            return Build(job, string.Empty);
-        }
-
-        public JsonObject Build(JobRecord job, string referenceImage)
-        {
-            return Build(job, referenceImage, string.Empty);
-        }
-
         public JsonObject Build(JobRecord job, string referenceImage, string referenceMask)
         {
             JsonObject workflow = new();

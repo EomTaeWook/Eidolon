@@ -64,14 +64,6 @@ namespace Eidolon.App.Services
             _installer.ValidateInstallEnvironment();
         }
 
-        internal ApplicationUpdateEnvironment Environment
-        {
-            get
-            {
-                return _environment;
-            }
-        }
-
         private async Task<ApplicationUpdateCheck> CheckCoreAsync(CancellationToken cancellationToken)
         {
             try
@@ -89,7 +81,7 @@ namespace Eidolon.App.Services
                 using HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, queryToken).ConfigureAwait(false);
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    return new ApplicationUpdateCheck(current.Text, null, false, GetInstallBlockedCode());
+                    return new ApplicationUpdateCheck(null, false, GetInstallBlockedCode());
                 }
                 if (response.IsSuccessStatusCode == false)
                 {
@@ -140,7 +132,7 @@ namespace Eidolon.App.Services
                 {
                     blocked = ApplicationUpdateMessageCode.DigestMissing;
                 }
-                return new ApplicationUpdateCheck(current.Text, release, latest.CompareTo(current) > 0, blocked);
+                return new ApplicationUpdateCheck(release, latest.CompareTo(current) > 0, blocked);
             }
             catch (OperationCanceledException exception)
             {
@@ -213,7 +205,7 @@ namespace Eidolon.App.Services
                     }
                 }
             }
-            return new ApplicationUpdateRelease(version, tag, page, expected, digest, size);
+            return new ApplicationUpdateRelease(version, page, expected, digest, size);
         }
 
         private async Task<VerifiedApplicationUpdate> DownloadCoreAsync(ApplicationUpdateRelease release, IProgress<ApplicationUpdateProgress> progress, CancellationToken cancellationToken)

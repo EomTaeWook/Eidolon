@@ -14,14 +14,33 @@ namespace Eidolon.Core.Infrastructure.AssetCreation
 
         public string Import(string collectionId, byte[] data, CancellationToken token)
         {
-            if (data == null || data.Length < 1 || data.Length > GenerationReferenceInput.MaximumImageBytes)
+            if (data == null)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (data.Length < 1)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (data.Length > GenerationReferenceInput.MaximumImageBytes)
             {
                 throw new StudioException(StudioMessageCode.InvalidReferenceImage);
             }
             using SKMemoryStream stream = new(data);
             using SKCodec codec = SKCodec.Create(stream);
-            if (codec == null || codec.Info.Width < 1 || codec.Info.Height < 1
-                || (long)codec.Info.Width * codec.Info.Height > GenerationReferenceInput.MaximumImagePixels)
+            if (codec == null)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (codec.Info.Width < 1)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (codec.Info.Height < 1)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if ((long)codec.Info.Width * codec.Info.Height > GenerationReferenceInput.MaximumImagePixels)
             {
                 throw new StudioException(StudioMessageCode.InvalidReferenceImage);
             }
@@ -30,57 +49,23 @@ namespace Eidolon.Core.Infrastructure.AssetCreation
             {
                 throw new StudioException(StudioMessageCode.InvalidReferenceImage);
             }
-            int width = decoded.Width;
-            int height = decoded.Height;
-            if (codec.EncodedOrigin == SKEncodedOrigin.LeftTop || codec.EncodedOrigin == SKEncodedOrigin.RightTop
-                || codec.EncodedOrigin == SKEncodedOrigin.RightBottom || codec.EncodedOrigin == SKEncodedOrigin.LeftBottom)
-            {
-                width = decoded.Height;
-                height = decoded.Width;
-            }
-            using SKBitmap oriented = new(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            SKSizeI size = ImageOrientation.GetSize(codec.EncodedOrigin, decoded.Width, decoded.Height);
+            using SKBitmap oriented = new(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
             using (SKCanvas canvas = new(oriented))
             {
                 canvas.Clear(SKColors.Transparent);
-                switch (codec.EncodedOrigin)
-                {
-                    case SKEncodedOrigin.TopRight:
-                        canvas.Translate(width, 0);
-                        canvas.Scale(-1, 1);
-                        break;
-                    case SKEncodedOrigin.BottomRight:
-                        canvas.Translate(width, height);
-                        canvas.Scale(-1, -1);
-                        break;
-                    case SKEncodedOrigin.BottomLeft:
-                        canvas.Translate(0, height);
-                        canvas.Scale(1, -1);
-                        break;
-                    case SKEncodedOrigin.LeftTop:
-                        canvas.RotateDegrees(90);
-                        canvas.Scale(1, -1);
-                        break;
-                    case SKEncodedOrigin.RightTop:
-                        canvas.Translate(width, 0);
-                        canvas.RotateDegrees(90);
-                        break;
-                    case SKEncodedOrigin.RightBottom:
-                        canvas.Translate(width, height);
-                        canvas.RotateDegrees(90);
-                        canvas.Scale(-1, 1);
-                        break;
-                    case SKEncodedOrigin.LeftBottom:
-                        canvas.Translate(0, height);
-                        canvas.RotateDegrees(270);
-                        break;
-                }
+                canvas.SetMatrix(ImageOrientation.GetMatrix(codec.EncodedOrigin, size.Width, size.Height));
                 canvas.DrawBitmap(decoded, 0, 0, SKSamplingOptions.Default, null);
             }
             token.ThrowIfCancellationRequested();
             string path = Path.Combine(_jobs.DirectoryFor(collectionId), "Replacement-" + Guid.NewGuid().ToString("N") + ".png");
             using SKImage image = SKImage.FromBitmap(oriented);
             using SKData png = image.Encode(SKEncodedImageFormat.Png, 100);
-            if (png == null || png.Size > GenerationReferenceInput.MaximumImageBytes)
+            if (png == null)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (png.Size > GenerationReferenceInput.MaximumImageBytes)
             {
                 throw new StudioException(StudioMessageCode.InvalidReferenceImage);
             }

@@ -312,6 +312,8 @@ namespace Eidolon.App.Localization
                     return "EidolonText759";
                 case StudioMessageCode.ModelingReviewing:
                     return "EidolonText760";
+                case StudioMessageCode.EngineResponseTimedOut:
+                    return "EidolonText875";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(code), code, null);
             }

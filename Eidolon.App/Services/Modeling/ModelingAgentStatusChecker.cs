@@ -9,6 +9,7 @@ namespace Eidolon.App.Services
 {
     public class ModelingAgentStatusChecker
     {
+        private const int MaximumOutputLength = 8192;
         private readonly ProcessRunner _processRunner;
 
         public ModelingAgentStatusChecker(ProcessRunner processRunner)
@@ -48,128 +49,6 @@ namespace Eidolon.App.Services
             }
         }
 
-        public async Task<List<string>> ListWslDistributionsAsync(CancellationToken cancellationToken)
-        {
-            ProcessStartInfo startInfo = CreateWslStartInfo(new string[] { "--list", "--quiet" });
-            startInfo.StandardOutputEncoding = Encoding.Unicode;
-            startInfo.StandardErrorEncoding = Encoding.Unicode;
-            var result = await RunStatusProcessAsync(startInfo, cancellationToken, 65536);
-            if (result.ExitCode != 0)
-            {
-                throw new InvalidOperationException("WSL distribution query failed.");
-            }
-            List<string> distributions = new List<string>();
-            foreach (string line in result.StandardOutput.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                string distribution = line.Trim(' ', '\t', '\0', '\uFEFF');
-                if (string.IsNullOrEmpty(distribution) == true)
-                {
-                    continue;
-                }
-                if (distribution.Any(character => char.IsControl(character)) == true)
-                {
-                    throw new InvalidDataException("Invalid WSL distribution name.");
-                }
-                if (distributions.Contains(distribution, StringComparer.Ordinal) == false)
-                {
-                    distributions.Add(distribution);
-                }
-            }
-            return distributions;
-        }
-
-        public async Task<ModelingAgentStatus> CheckWslAsync(ModelingAgent agent, string distribution, CancellationToken cancellationToken, IReadOnlyCollection<string> registeredDistributions = null)
-        {
-            using CancellationTokenSource timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCancellation.CancelAfter(TimeSpan.FromSeconds(8));
-            try
-            {
-                IReadOnlyCollection<string> distributions = registeredDistributions;
-                if (distributions == null)
-                {
-                    distributions = await ListWslDistributionsAsync(timeoutCancellation.Token);
-                }
-                if (distributions.Contains(distribution, StringComparer.Ordinal) == false)
-                {
-                    return ModelingAgentStatus.Failed;
-                }
-                string commandName = "codex";
-                string statusCommand = "login";
-                if (agent == ModelingAgent.Claude)
-                {
-                    commandName = "claude";
-                    statusCommand = "auth";
-                }
-                const string locateExecutable = """
-                    command_path=$(command -v "$1" 2>/dev/null)
-                    case "$command_path" in /*) ;; *) command_path= ;; esac
-                    for candidate in "$command_path" "$HOME/.local/bin/$1" "$HOME/.npm-global/bin/$1" "$HOME"/.nvm/versions/node/*/bin/"$1"; do
-                        case "$candidate" in ''|/mnt/[a-zA-Z]/*|*.exe|*.cmd|*.bat) continue ;; esac
-                        if [ -f "$candidate" ]; then
-                            if [ -x "$candidate" ]; then
-                                printf '%s\n' "$candidate"
-                                exit 0
-                            fi
-                        fi
-                    done
-                    exit 0
-                    """;
-                ProcessStartInfo locateStartInfo = CreateWslStartInfo(new string[] { "--distribution", distribution, "--cd", "~", "--exec", "sh", "-c", locateExecutable.Replace("\r\n", "\n"), "sh", commandName });
-                var locatedExecutable = await RunStatusProcessAsync(locateStartInfo, timeoutCancellation.Token);
-                if (locatedExecutable.ExitCode != 0)
-                {
-                    return ModelingAgentStatus.Failed;
-                }
-                string executablePath = locatedExecutable.StandardOutput.Trim();
-                if (string.IsNullOrEmpty(executablePath) == true)
-                {
-                    return ModelingAgentStatus.Missing;
-                }
-                if (executablePath.StartsWith("/", StringComparison.Ordinal) == false)
-                {
-                    return ModelingAgentStatus.Failed;
-                }
-                if (executablePath.Any(character => char.IsControl(character)) == true)
-                {
-                    return ModelingAgentStatus.Failed;
-                }
-                const string runStatus = "PATH=\"${1%/*}:$PATH\"; export PATH; exec \"$@\"";
-                ProcessStartInfo statusStartInfo = CreateWslStartInfo(new string[] { "--distribution", distribution, "--cd", "~", "--exec", "sh", "-c", runStatus, "sh", executablePath, statusCommand, "status" });
-                var result = await RunStatusProcessAsync(statusStartInfo, timeoutCancellation.Token);
-                return GetAgentStatus(agent, result.ExitCode, result.StandardOutput, result.StandardError);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested == true)
-            {
-                throw;
-            }
-            catch (OperationCanceledException)
-            {
-                return ModelingAgentStatus.TimedOut;
-            }
-            catch (TimeoutException)
-            {
-                return ModelingAgentStatus.TimedOut;
-            }
-            catch (Exception)
-            {
-                return ModelingAgentStatus.Failed;
-            }
-        }
-
-        private ProcessStartInfo CreateWslStartInfo(IEnumerable<string> arguments)
-        {
-            if (OperatingSystem.IsWindows() == false)
-            {
-                throw new PlatformNotSupportedException("WSL readiness is available on Windows only.");
-            }
-            string executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe");
-            if (File.Exists(executable) == false)
-            {
-                throw new FileNotFoundException("WSL is unavailable.");
-            }
-            return _processRunner.CreateStartInfo(executable, arguments, Path.GetTempPath());
-        }
-
         private ModelingAgentStatus GetAgentStatus(ModelingAgent agent, int exitCode, string standardOutput, string standardError)
         {
             if (exitCode == 0)
@@ -204,7 +83,7 @@ namespace Eidolon.App.Services
             return ModelingAgentStatus.Failed;
         }
 
-        private async Task<(int ExitCode, string StandardOutput, string StandardError)> RunStatusProcessAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken, int maximumOutputLength = 8192)
+        private async Task<(int ExitCode, string StandardOutput, string StandardError)> RunStatusProcessAsync(ProcessStartInfo startInfo, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             using CancellationTokenSource timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -223,8 +102,8 @@ namespace Eidolon.App.Services
                 }
                 processLifetime.Attach(process);
                 process.StandardInput.Close();
-                standardOutputTask = ReadStatusOutputAsync(process.StandardOutput, timeoutCancellation.Token, maximumOutputLength);
-                standardErrorTask = ReadStatusOutputAsync(process.StandardError, timeoutCancellation.Token, maximumOutputLength);
+                standardOutputTask = ReadStatusOutputAsync(process.StandardOutput, timeoutCancellation.Token);
+                standardErrorTask = ReadStatusOutputAsync(process.StandardError, timeoutCancellation.Token);
                 await process.WaitForExitAsync(timeoutCancellation.Token);
                 string[] output = await Task.WhenAll(standardOutputTask, standardErrorTask);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -253,7 +132,7 @@ namespace Eidolon.App.Services
             }
         }
 
-        private async Task<string> ReadStatusOutputAsync(StreamReader reader, CancellationToken cancellationToken, int maximumOutputLength)
+        private async Task<string> ReadStatusOutputAsync(StreamReader reader, CancellationToken cancellationToken)
         {
             char[] buffer = new char[1024];
             StringBuilder output = new StringBuilder();
@@ -264,7 +143,7 @@ namespace Eidolon.App.Services
                 {
                     return output.ToString();
                 }
-                if (output.Length + length > maximumOutputLength)
+                if (output.Length + length > MaximumOutputLength)
                 {
                     throw new InvalidDataException("Status output exceeded the limit.");
                 }

@@ -81,27 +81,19 @@ namespace Eidolon.Core.Application
             return collection;
         }
 
-        public async Task GenerateAsync(string collectionId, IProgress<WorkProgress> progress, CancellationToken cancellationToken, Func<CancellationToken, Task<string>> convertSubject = null)
+        public async Task GenerateAsync(string collectionId, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
             AssetCollection collection = _jobs.LoadAssetCollection(collectionId);
             if (collection.Kind == AssetCreationKind.SpriteAnimation)
             {
                 throw new StudioException(StudioMessageCode.InvalidAssetCollection);
             }
-            bool isPrepared = collection.State == JobState.Preparing;
             collection.State = JobState.Running;
             collection.ErrorCode = default;
             collection.ErrorArguments = Array.Empty<object>();
             _jobs.SaveAssetCollection(collection);
             try
             {
-                if (isPrepared == true)
-                {
-                    if (convertSubject != null)
-                    {
-                        await SaveConvertedPromptsAsync(collection, convertSubject, cancellationToken).ConfigureAwait(false);
-                    }
-                }
                 for (int frameIndex = 0; frameIndex < collection.Frames.Count; frameIndex++)
                 {
                     if (collection.Frames[frameIndex].State == JobState.Completed)
@@ -124,42 +116,6 @@ namespace Eidolon.Core.Application
             {
                 _jobs.SaveAssetCollection(collection);
             }
-        }
-
-        private async Task SaveConvertedPromptsAsync(AssetCollection collection, Func<CancellationToken, Task<string>> convertSubject, CancellationToken cancellationToken)
-        {
-            if (collection.Kind != AssetCreationKind.FiveViews)
-            {
-                return;
-            }
-            if (collection.Settings.GenerationBackend != GenerationBackend.ComfyUI)
-            {
-                return;
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            string convertedSubject = await convertSubject(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(convertedSubject) == true)
-            {
-                throw new StudioException(StudioMessageCode.InvalidAssetCollection);
-            }
-            convertedSubject = convertedSubject.Trim();
-            string[] convertedPrompts = new string[collection.Frames.Count];
-            for (int frameIndex = 0; frameIndex < collection.Frames.Count; frameIndex++)
-            {
-                string convertedPrompt = _prompts.CreateFrame(collection, frameIndex, convertedSubject).Prompt;
-                if (convertedPrompt.Length > 16000)
-                {
-                    throw new StudioException(StudioMessageCode.InvalidAssetCollection);
-                }
-                convertedPrompts[frameIndex] = convertedPrompt;
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            for (int frameIndex = 0; frameIndex < collection.Frames.Count; frameIndex++)
-            {
-                collection.Frames[frameIndex].ConvertedPrompt = convertedPrompts[frameIndex];
-            }
-            _jobs.SaveAssetCollection(collection);
         }
 
         public async Task RegenerateAsync(string collectionId, int frameNumber, string prompt, long seed, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
@@ -342,9 +298,12 @@ namespace Eidolon.Core.Application
         {
             collection.State = JobState.Failed;
             collection.ErrorCode = StudioMessageCode.AssetCreationFailed;
-            if (error is OperationCanceledException && token.IsCancellationRequested == true)
+            if (error is OperationCanceledException)
             {
-                collection.State = JobState.Cancelled;
+                if (token.IsCancellationRequested == true)
+                {
+                    collection.State = JobState.Cancelled;
+                }
             }
             if (error is StudioException known)
             {

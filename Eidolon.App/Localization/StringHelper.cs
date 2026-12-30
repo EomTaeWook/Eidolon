@@ -108,15 +108,6 @@ namespace Eidolon.App.Localization
             return Format(ApplicationUpdateMessageTemplates.GetName(code), arguments);
         }
 
-        public string GetJobError(JobRecord job)
-        {
-            if (job.ErrorCode != StudioMessageCode.None)
-            {
-                return Format(job.ErrorCode, job.ErrorArguments);
-            }
-            return TranslateMessage(job.Error);
-        }
-
         public string TranslateMessage(string message)
         {
             StringTemplate entry = TemplateContainer<StringTemplate>.Find(message);
@@ -128,7 +119,7 @@ namespace Eidolon.App.Localization
             {
                 if (template.Name.StartsWith("EidolonText", StringComparison.Ordinal) == true)
                 {
-                    if (template.Kor == message || template.Eng == message)
+                    if (HasText(template, message) == true)
                     {
                         return GetString(template);
                     }
@@ -136,12 +127,21 @@ namespace Eidolon.App.Localization
             }
             foreach (StringTemplate template in TemplateContainer<StringTemplate>.Values)
             {
-                if (template.Kor == message || template.Eng == message)
+                if (HasText(template, message) == true)
                 {
                     return GetString(template);
                 }
             }
             return message;
+        }
+
+        private bool HasText(StringTemplate template, string message)
+        {
+            if (template.Kor == message)
+            {
+                return true;
+            }
+            return template.Eng == message;
         }
     }
 }

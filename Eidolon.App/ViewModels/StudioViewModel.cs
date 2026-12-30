@@ -33,7 +33,7 @@ namespace Eidolon.App.ViewModels
         public SettingsViewModel Settings { get; private set; }
         public AppUpdateViewModel Updates { get; private set; }
 
-        public StudioViewModel(SettingsStore settingsStore, AssetLibrary assets, JobStore jobs, RuntimeInstaller installer, ComfyEngine engine, StudioService studio, DesktopDialogs dialogs, ThemeService themes, LanguageService languages, StringHelper strings, StudioWorkPresenter work, ISeedProvider seeds, CodexModelCatalog codexModels, string dataDirectory, AssetCreationService assetCreation, AssetImageLoader assetImages, ApplicationUpdateService updates, ApplicationUpdateInstaller updateInstaller, ApplicationUpdateRestartPresenter updateRestart, PromptConverter promptConverter, CodexImageEngine codexImageEngine, ModelingService modelingService, ModelingResultStore modelingResultStore, CodexExecutableLocator codexExecutableLocator, ModelingAgentStatusChecker modelingAgentStatusChecker)
+        public StudioViewModel(SettingsStore settingsStore, AssetLibrary assets, JobStore jobs, RuntimeInstaller installer, ComfyEngine engine, StudioService studio, DesktopDialogs dialogs, ThemeService themes, LanguageService languages, StringHelper strings, StudioWorkPresenter work, ISeedProvider seeds, CodexModelCatalog codexModels, string dataDirectory, AssetCreationService assetCreation, AssetImageLoader assetImages, ApplicationUpdateService updates, ApplicationUpdateInstaller updateInstaller, ApplicationUpdateRestartPresenter updateRestart, PromptConverter promptConverter, CodexImageEngine codexImageEngine, ModelingService modelingService, ModelingResultStore modelingResultStore, CodexExecutableLocator codexExecutableLocator, ModelingAgentStatusChecker modelingAgentStatusChecker, TimeProvider time)
         {
             _engine = engine;
             _work = work;
@@ -49,7 +49,7 @@ namespace Eidolon.App.ViewModels
             Modeling = new ModelingViewModel(Session, Navigation, work, strings, dialogs, modelingService, modelingResultStore, codexExecutableLocator, jobs, assetImages, modelingAgentStatusChecker);
             Gallery = new GalleryViewModel(Session, Navigation, work, strings, dialogs, Generation, Training, jobs, AssetCreation);
             Engine = new EngineViewModel(Session, Navigation, work, strings, dialogs, Assets, Settings, assets, installer, engine, jobs);
-            Mcp = new McpViewModel(Session, Navigation, work, strings, dialogs, new McpService(Session, Assets, Generation, jobs, seeds, strings, AssetCreation, assetCreation, Training, work, Modeling, Settings));
+            Mcp = new McpViewModel(Session, Navigation, work, strings, dialogs, new McpService(Session, Assets, Generation, jobs, seeds, strings, AssetCreation, assetCreation, Training, work, Modeling, Settings, time));
             Generation.ImageGenerated += Gallery.ShowGeneratedImage;
             Settings.LanguageChanged += Localize;
             _work.Finished += OnWorkFinished;

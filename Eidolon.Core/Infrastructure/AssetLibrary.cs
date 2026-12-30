@@ -1,4 +1,5 @@
 using Eidolon.Core.Application;
+using Dignus.Log;
 using Eidolon.Core.Domain;
 
 namespace Eidolon.Core.Infrastructure
@@ -84,20 +85,7 @@ namespace Eidolon.Core.Infrastructure
             }
         }
 
-        public Task<ModelAsset> ImportAsync(StudioSettings settings, string sourcePath,
-            ModelFamily family, string triggerWord, CancellationToken cancellationToken)
-        {
-            return ImportAsync(settings, sourcePath, AssetKind.Checkpoint, false, family, triggerWord, cancellationToken);
-        }
-
-        public Task<ModelAsset> ImportAsync(StudioSettings settings, string sourcePath, AssetKind kind,
-            ModelFamily family, string triggerWord, CancellationToken cancellationToken)
-        {
-            return ImportAsync(settings, sourcePath, kind, true, family, triggerWord, cancellationToken);
-        }
-
-        private async Task<ModelAsset> ImportAsync(StudioSettings settings, string sourcePath, AssetKind kind,
-            bool requireKind, ModelFamily family, string triggerWord, CancellationToken cancellationToken)
+        public async Task<ModelAsset> ImportAsync(StudioSettings settings, string sourcePath, AssetKind kind, ModelFamily family, string triggerWord, CancellationToken cancellationToken)
         {
             if (ComfyServerAddress.UsesServerAssets(settings) == true)
             {
@@ -109,19 +97,15 @@ namespace Eidolon.Core.Infrastructure
             {
                 throw new StudioException(StudioMessageCode.SafetensorsRequired);
             }
-            ModelFamily detected = await Task.Run(() =>
-            {
-                if (requireKind == true)
-                {
-                    return _inspector.Inspect(sourcePath, kind);
-                }
-                return _inspector.Inspect(sourcePath, out kind);
-            }, cancellationToken).ConfigureAwait(false);
+            ModelFamily detected = await Task.Run(() => _inspector.Inspect(sourcePath, kind), cancellationToken).ConfigureAwait(false);
             if (detected != ModelFamily.Unknown)
             {
-                if (family != ModelFamily.Unknown && detected != family)
+                if (family != ModelFamily.Unknown)
                 {
-                    throw new StudioException(StudioMessageCode.WeightsFamilyMismatch);
+                    if (detected != family)
+                    {
+                        throw new StudioException(StudioMessageCode.WeightsFamilyMismatch);
+                    }
                 }
                 family = detected;
             }
@@ -186,9 +170,10 @@ namespace Eidolon.Core.Infrastructure
             }
         }
 
-        public async Task ScanAsync(StudioSettings settings, IProgress<WorkProgress> progress,
-            CancellationToken cancellationToken)
+        // Returns the files that could not be read as a supported model. The other files are still registered.
+        public async Task<List<string>> ScanAsync(StudioSettings settings, IProgress<WorkProgress> progress, CancellationToken cancellationToken)
         {
+            List<string> skippedFiles = new();
             RuntimeLayout layout = new(settings.InstallDirectory);
             _runtimeInstaller.EnsureInstalled(layout);
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -215,7 +200,17 @@ namespace Eidolon.Core.Infrastructure
                             continue;
                         }
                         progress.Report(new WorkProgress(StudioMessageCode.InspectingModel, 0, true, Path.GetFileName(path)));
-                        ModelFamily family = _inspector.Inspect(path, kind);
+                        ModelFamily family;
+                        try
+                        {
+                            family = _inspector.Inspect(path, kind);
+                        }
+                        catch (Exception error)
+                        {
+                            LogHelper.Error("Skipped model file " + engineName + ". " + error);
+                            skippedFiles.Add(engineName);
+                            continue;
+                        }
                         catalog.Assets.Add(new ModelAsset
                         {
                             Name = Path.GetFileNameWithoutExtension(path),
@@ -228,6 +223,7 @@ namespace Eidolon.Core.Infrastructure
                     }
                 }
                 _json.Write(_path, catalog);
+                return skippedFiles;
             }
             finally
             {
@@ -250,9 +246,12 @@ namespace Eidolon.Core.Infrastructure
                 {
                     RuntimeLayout layout = new(Path.GetDirectoryName(stored.RuntimeRoot));
                     ModelFamily detected = _inspector.Inspect(layout.AssetPath(stored), stored.Kind);
-                    if (detected != ModelFamily.Unknown && detected != family)
+                    if (detected != ModelFamily.Unknown)
                     {
-                        throw new StudioException(StudioMessageCode.InvalidAssetFamily);
+                        if (detected != family)
+                        {
+                            throw new StudioException(StudioMessageCode.InvalidAssetFamily);
+                        }
                     }
                 }
                 stored.Family = family;
@@ -261,21 +260,6 @@ namespace Eidolon.Core.Infrastructure
                 {
                     stored.Name = displayName.Trim();
                 }
-                _json.Write(_path, catalog);
-            }
-            finally
-            {
-                _gate.Release();
-            }
-        }
-
-        public async Task RemoveAsync(string id)
-        {
-            await _gate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                AssetCatalog catalog = Load();
-                catalog.Assets.RemoveAll(asset => asset.Id == id);
                 _json.Write(_path, catalog);
             }
             finally

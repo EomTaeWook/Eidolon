@@ -170,7 +170,15 @@ namespace Eidolon.Core.Application
                     await PrepareReferenceImageAsync(job, reference, preset, token).ConfigureAwait(false);
                     _jobs.Save(job);
                 }
-                await _engine.GenerateAsync(settings.Copy(), job, _jobs, progress, token).ConfigureAwait(false);
+                try
+                {
+                    await _engine.GenerateAsync(settings.Copy(), job, _jobs, progress, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException error) when (token.IsCancellationRequested == false)
+                {
+                    // The engine client reports its own time limit as a cancellation.
+                    throw new StudioException(StudioMessageCode.EngineResponseTimedOut, error);
+                }
                 foreach (string imageFile in job.OriginalImageFiles)
                 {
                     await PublishImageAsync(job, imageFile, progress, token).ConfigureAwait(false);
@@ -183,7 +191,7 @@ namespace Eidolon.Core.Application
             }
             catch (Exception error)
             {
-                FinishFailure(job, error);
+                FinishFailure(job, error, token);
                 throw;
             }
             finally
@@ -234,7 +242,7 @@ namespace Eidolon.Core.Application
             }
             catch (Exception error)
             {
-                FinishFailure(job, error);
+                FinishFailure(job, error, token);
                 throw;
             }
         }
@@ -455,10 +463,16 @@ namespace Eidolon.Core.Application
             IProgress<WorkProgress> progress, IProgress<Exception> engineRecoveryErrors,
             CancellationToken token, CancellationToken lifetimeToken)
         {
-            if (ComfyServerAddress.UsesServerAssets(settings) == true ||
-                (_engine.Connection != null && _engine.Connection.OwnsProcess == false))
+            if (ComfyServerAddress.UsesServerAssets(settings) == true)
             {
                 throw new StudioException(StudioMessageCode.LocalTrainingRuntimeRequired);
+            }
+            if (_engine.Connection != null)
+            {
+                if (_engine.Connection.OwnsProcess == false)
+                {
+                    throw new StudioException(StudioMessageCode.LocalTrainingRuntimeRequired);
+                }
             }
             ValidateModel(settings, input.Model);
             if (input.ResumeLora != null)
@@ -503,10 +517,13 @@ namespace Eidolon.Core.Application
             {
                 throw new StudioException(StudioMessageCode.InvalidTrigger);
             }
-            if (input.Steps < TrainingPreset.MinimumSteps || input.Steps > TrainingPreset.MaximumSteps)
+            if (input.Steps < TrainingPreset.MinimumSteps)
             {
-                throw new StudioException(StudioMessageCode.InvalidTrainingSteps,
-                    TrainingPreset.MinimumSteps, TrainingPreset.MaximumSteps);
+                throw new StudioException(StudioMessageCode.InvalidTrainingSteps, TrainingPreset.MinimumSteps, TrainingPreset.MaximumSteps);
+            }
+            if (input.Steps > TrainingPreset.MaximumSteps)
+            {
+                throw new StudioException(StudioMessageCode.InvalidTrainingSteps, TrainingPreset.MinimumSteps, TrainingPreset.MaximumSteps);
             }
             if (Enum.IsDefined(typeof(TrainingBackground), input.Background) == false)
             {
@@ -570,7 +587,7 @@ namespace Eidolon.Core.Application
             {
                 if (job.State != JobState.RegistrationFailed)
                 {
-                    FinishFailure(job, error);
+                    FinishFailure(job, error, token);
                 }
                 throw;
             }
@@ -777,10 +794,13 @@ namespace Eidolon.Core.Application
                 }
                 string positive = string.Empty;
                 bool hasBoundary = index == 0;
-                if (index >= 2 && job.PositivePrompt.Substring(index - 2, 2) == ", ")
+                if (index >= 2)
                 {
-                    positive = job.PositivePrompt.Substring(0, index - 2);
-                    hasBoundary = true;
+                    if (job.PositivePrompt.Substring(index - 2, 2) == ", ")
+                    {
+                        positive = job.PositivePrompt.Substring(0, index - 2);
+                        hasBoundary = true;
+                    }
                 }
                 if (hasBoundary == true)
                 {
@@ -839,7 +859,7 @@ namespace Eidolon.Core.Application
             }
         }
 
-        private void FinishFailure(JobRecord job, Exception error)
+        private void FinishFailure(JobRecord job, Exception error, CancellationToken token)
         {
             job.State = JobState.Failed;
             job.Error = error.Message;
@@ -850,9 +870,12 @@ namespace Eidolon.Core.Application
             }
             if (error is OperationCanceledException)
             {
-                job.State = JobState.Cancelled;
-                job.Error = string.Empty;
-                job.ErrorCode = StudioMessageCode.JobCancelled;
+                if (token.IsCancellationRequested == true)
+                {
+                    job.State = JobState.Cancelled;
+                    job.Error = string.Empty;
+                    job.ErrorCode = StudioMessageCode.JobCancelled;
+                }
             }
             job.FinishedAtUtc = _time.GetUtcNow();
             _jobs.Save(job);

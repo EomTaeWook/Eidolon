@@ -73,6 +73,13 @@ namespace Eidolon.App.ViewModels
             }
         }
 
+        // True while the image was filled in from a multi-view collection instead of being picked by the user.
+        public bool IsFromCollection
+        {
+            get;
+            set;
+        }
+
         public CancellationTokenSource ImageLoadCancellationTokenSource
         {
             get
@@ -107,6 +114,7 @@ namespace Eidolon.App.ViewModels
             Bitmap previousThumbnail = _thumbnail;
             _imagePath = imagePath;
             _thumbnail = thumbnail;
+            IsFromCollection = false;
             Raise(nameof(ImagePath));
             Raise(nameof(FileName));
             Raise(nameof(Thumbnail));

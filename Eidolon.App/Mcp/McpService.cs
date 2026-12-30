@@ -35,9 +35,10 @@ namespace Eidolon.App.Mcp
         private readonly AssetCreationService _assetService;
         private readonly ModelingViewModel _modeling;
         private readonly SettingsViewModel _settings;
+        private readonly TimeProvider _time;
         private readonly JsonSerializerOptions _assetJson = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
 
-        public McpService(StudioSession session, AssetsViewModel assets, GenerationViewModel generation, JobStore jobs, ISeedProvider seeds, StringHelper strings, AssetCreationViewModel creation, AssetCreationService assetService, TrainingViewModel training, StudioWorkPresenter work, ModelingViewModel modeling, SettingsViewModel settings)
+        public McpService(StudioSession session, AssetsViewModel assets, GenerationViewModel generation, JobStore jobs, ISeedProvider seeds, StringHelper strings, AssetCreationViewModel creation, AssetCreationService assetService, TrainingViewModel training, StudioWorkPresenter work, ModelingViewModel modeling, SettingsViewModel settings, TimeProvider time)
         {
             _session = session;
             _assets = assets;
@@ -51,6 +52,7 @@ namespace Eidolon.App.Mcp
             _assetService = assetService;
             _modeling = modeling;
             _settings = settings;
+            _time = time;
         }
 
         public IReadOnlyList<McpTool> CreateTools()
@@ -58,7 +60,7 @@ namespace Eidolon.App.Mcp
             return new[]
             {
                 new McpTool(new McpToolDefinition("eidolon_model_3d", "Queue one 3D modeling request using the saved native GPT/Codex CLI and Eidolon's built-in modeling engine. Supply reference_path for one image or views with explicit front/left/right/back paths. Use source_project_path for the project to edit and parts_project_path for a project to copy named parts from. A new model needs a reference image or a parts project. To improve a finished result from feedback, pass its request_id as feedback_request_id and put the feedback in instructions; the project, reference images, earlier feedback and options of that result are reused, and the result itself is preserved as an earlier version. Project edits, feedback and part reuse require instructions. For part reuse, name the parts to copy and describe their placement. Set face_type to quad to also export an OBJ with four-corner faces; GLB always contains triangles. Models can have smoothly refined surfaces, painted markings, gloss and metal, so describe markings and finish in instructions when they matter. Eidolon saves the project, exports GLB and renders previews automatically. Selecting GPT-6.3 Astra enables render review with up to review_rounds revisions, at most two, and five Codex calls in total, plus one when the first plan contains errors to correct. Set review_rounds to 0 for the fastest result. Only absolute existing local PNG/JPEG/WebP images and .eidolon3d projects are accepted. Uses the same FIFO as the UI. Returns accepted=true, request_id and work_id for acceptance only. Use request_id for the result and work_id to cancel. Poll eidolon_get_modeling_result for the result. Use eidolon_get_status to check active work and eidolon_cancel_work to cancel it.", ModelingSchema()) { ReadOnly = false, Idempotent = false, OpenWorld = true }, QueueModelingAsync),
-                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path, triangle_count, face_type and revision, plus project_path for results from the built-in engine. Quad results add obj_path and material_path, with quad_count of face_count faces having four corners. If material_path is absent, the material file is missing and the OBJ has no colors. texture_path is present when parts have painted marks; keep that image next to the OBJ and MTL. The GLB contains its own copy. If review_incomplete is true, render review stopped early and the last accepted model was saved. If review_stopped is true, the user ended the review and kept the current model. To improve a completed result, call eidolon_model_3d with its request_id as feedback_request_id. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
+                new McpTool(new McpToolDefinition("eidolon_get_modeling_result", "Read a managed modeling request by GUID. Completed results contain glb_path, triangle_count, face_type and revision, plus project_path for results from the built-in engine. Quad results add obj_path and material_path, with quad_count of face_count faces having four corners. If material_path is absent, the material file or its image is missing or unreadable and the OBJ has no colors. texture_path is present when parts have painted marks; keep that image next to the OBJ and MTL. The GLB contains its own copy. If review_incomplete is true, render review stopped early and the last accepted model was saved. If review_stopped is true, the user ended the review and kept the current model. To improve a completed result, call eidolon_model_3d with its request_id as feedback_request_id. Completion requires the managed marker and intact output files. Reports queued/running/cancelled/failed only when confirmed. Unknown and not_found do not confirm completion. No arbitrary file paths or file contents are accepted or returned.", ModelingResultSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetModelingResultAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_status",
                     "Read Eidolon readiness, running work, pending_count, pending_requests, progress, error, can_cancel_work and can_cancel_training. active_requests lists every running request in start order as work_id and title, and active_request is the title of the first of them. Each item adds its own status, progress_percent and indeterminate once it reports progress. waiting_requests lists waiting requests as work_id and title in start order; pending_requests lists the same requests as titles only. recent_requests lists up to 20 requests that ended since the app started, newest first, with state succeeded, cancelled or failed and an error for failures; waiting requests discarded before they started are listed as cancelled. Each work_id appears in only one of these lists. work_id is unique per request; image, view, training and 3D modeling tools return the same work_id on acceptance. Codex image requests run together up to codex_concurrent_jobs; all other work runs alone. While several requests run, the top-level status shows only their count and its progress is indeterminate. Poll after enqueueing any work. To cancel one running or waiting request pass its work_id to eidolon_cancel_work. The training-specific alias is eidolon_cancel_training. Use eidolon_clear_pending to discard all waiting requests without stopping active work. In-flight HTTP tool calls use notifications/cancelled with their JSON-RPC request ID, before acceptance or completion.")
                 {
@@ -70,7 +72,7 @@ namespace Eidolon.App.Mcp
                     "Change how many Codex image requests run together and save it as the same setting shown in the app. Call this only when the user asked to change it; higher values use the Codex limits faster. Applies immediately: raising it starts waiting image requests, lowering it lets running requests finish. It does not affect ComfyUI, training, 3D modeling or maintenance work, which always run alone. Rejected while maintenance or a scheduled settings change is in progress. Other settings are unchanged. Returns codex_concurrent_jobs and previous_codex_concurrent_jobs.",
                     ConcurrentJobsSchema()) { ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false }, SetConcurrentJobsAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_models",
-                    "List available checkpoints and LoRAs with asset IDs, engine filenames, compatible families, trigger words and prompt_guidance. Before ComfyUI image generation or editing, read the target checkpoint's prompt_guidance, using selected_model_id when model_id is omitted. For a saved ComfyUI asset collection, use its captured checkpoint's guidance when regenerating a view. Guidance is matched by filename, not a verified weight identity; renamed or custom checkpoints require their own model card. A shared SDXL family does not imply shared quality, rating or source tags. Model and LoRA families must match.")
+                    "List available checkpoints and LoRAs with asset IDs, engine filenames, compatible families, trigger words and prompt_guidance. Before ComfyUI image generation, read the target checkpoint's prompt_guidance, using selected_model_id when model_id is omitted. For a saved ComfyUI asset collection, use its captured checkpoint's guidance when regenerating a view. Guidance is matched by filename, not a verified weight identity; renamed or custom checkpoints require their own model card. A shared SDXL family does not imply shared quality, rating or source tags. Model and LoRA families must match.")
                 {
                     ReadOnly = true,
                     Idempotent = true,
@@ -78,7 +80,7 @@ namespace Eidolon.App.Mcp
                 }, ListModelsAsync),
                 new McpTool(new McpToolDefinition("eidolon_delete_model", "Queue permanent deletion of one registered local checkpoint or LoRA file by asset_id from eidolon_list_models. This deletes the actual file, not only its library entry. Set confirm=true only after the user explicitly approves deleting this exact asset's real file; do not infer permission from a generic cleanup request. Arbitrary paths and external server assets are not accepted. Requires initialization, an idle current work and pending queue, and an installed local runtime using local assets. Busy or unavailable requests are rejected. Returns only accepted=true and asset_id, meaning queue acceptance, not completed deletion. Poll eidolon_get_status for completion or errors, then eidolon_list_models to refresh the available assets. Does not change the UI selection to choose the deletion target.", DeleteModelSchema()) { Destructive = true, ReadOnly = false, OpenWorld = false }, DeleteModelAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_instructions",
-                    "Read saved positive and negative instructions, generation_backend, selected_model_id and prompt_guidance for the active backend and selected checkpoint. Read this before image generation, editing or asset creation. New five-view creation always uses GPT through Codex CLI; use the saved instructions, not the active backend or checkpoint guidance, for those requests. For a different ComfyUI checkpoint, read its prompt_guidance from eidolon_list_models. Resolve conflicting model-specific tags with request-only instruction overrides; saved settings remain unchanged.")
+                    "Read saved positive and negative instructions, generation_backend, selected_model_id and prompt_guidance for the active backend and selected checkpoint. Read this before image generation or asset creation. New four-view creation always uses GPT through Codex CLI; use the saved instructions, not the active backend or checkpoint guidance, for those requests. For a different ComfyUI checkpoint, read its prompt_guidance from eidolon_list_models. Resolve conflicting model-specific tags with request-only instruction overrides; saved settings remain unchanged.")
                 {
                     ReadOnly = true,
                     Idempotent = true,
@@ -98,7 +100,7 @@ namespace Eidolon.App.Mcp
                 { ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false }, ClearPendingAsync),
                 new McpTool(new McpToolDefinition("eidolon_generate_image",
                     "Queue text-to-image generation, optionally with a reference image. Accept prompt as tags, descriptive phrases or natural-language sentences. For ComfyUI, an installed local converter adapts prompt to the captured checkpoint in the work queue; without it, provide English input already suited to that model. Codex receives prompt directly without local conversion. Keep positive_prompt and negative_prompt in English using the target model's format. Read eidolon_get_instructions first; for ComfyUI, follow the target checkpoint prompt_guidance from eidolon_list_models rather than a universal tag template. Specify the subject, appearance, pose, composition, viewpoint, style, materials, colors, lighting and background in relevant detail; put unwanted elements in negative_prompt. Returns accepted, work_id and the fixed seed, not a completed image. Poll eidolon_get_status then eidolon_list_images. Uses saved instructions unless positive_prompt or negative_prompt is provided. Omitting model_id uses the UI model; omitting lora_ids uses compatible selected UI LoRAs. An empty lora_ids array disables LoRAs for this request. Does not change UI inputs or saved settings. With reference_path, preservation_prompt is the caller-confirmed final preservation text: provide suitable English for ComfyUI and resolve conflicts with requested changes before submitting. An explicit empty string skips preservation. If omitted, clients declaring sampling can use MCP 2026-07-28 input_required/inputResponses/requestState or the official 2025 initialized Streamable HTTP POST SSE round trip; other clients must provide preservation_prompt. No generation is queued until this round trip is complete. Acceptance echoes the captured preservation text; final application is recorded in result PositivePrompt.",
-                    ImageSchema(false)), GenerateImageAsync),
+                    ImageSchema()), GenerateImageAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_images",
                     "Read generated PNG paths and stored generation metadata from the current output folder, newest first. JSON metadata may be absent. Paths refer to local files; this tool does not transfer image bytes.")
                 {
@@ -116,7 +118,7 @@ namespace Eidolon.App.Mcp
                     Idempotent = true,
                     OpenWorld = false
                 }, ListImagesAsync),
-                new McpTool(new McpToolDefinition("eidolon_create_views", "Queue exactly four views using GPT through the existing Codex CLI image generation path, regardless of the saved image generation backend. Uses the saved Codex execution model and instructions without changing saved settings. The order is front, anatomical right side, anatomical left side, back. Only the camera moves; preserve the reference pose, geometry, proportions and equipment on their original anatomical sides. Right and left are separate true side views, never mirrored copies. Side cameras are exactly 90 degrees from the front and back is 180 degrees; no diagonal or mixed views. Only reference_path is required; prompt is optional. Describe appearance, materials, colors and style in clear English without changing the required viewpoints or pose. Read saved instructions with eidolon_get_instructions. Frame size defaults to 1024. Sheet columns default to 4 and accept integers from 1 to 4. model_id, lora_ids, seed and change_strength are not supported. These are AI reference images, not geometrically verified projections; review each result. Returns work_id and collection_id; poll eidolon_get_asset_collection.", AssetCreationSchema()), CreateViewsAsync),
+                new McpTool(new McpToolDefinition("eidolon_create_views", "Queue exactly four views using GPT through the existing Codex CLI image generation path, regardless of the saved image generation backend. Uses the saved Codex execution model and instructions without changing saved settings. The order is front, anatomical left side, anatomical right side, back. Only the camera moves; preserve the reference pose, geometry, proportions and equipment on their original anatomical sides. Right and left are separate true side views, never mirrored copies. Side cameras are exactly 90 degrees from the front and back is 180 degrees; no diagonal or mixed views. Only reference_path is required; prompt is optional. Describe appearance, materials, colors and style in clear English without changing the required viewpoints or pose. Read saved instructions with eidolon_get_instructions. Frame size defaults to 1024. Sheet columns default to 4 and accept integers from 1 to 4. model_id, lora_ids, seed and change_strength are not supported. These are AI reference images, not geometrically verified projections; review each result. Returns work_id and collection_id; poll eidolon_get_asset_collection.", AssetCreationSchema()), CreateViewsAsync),
                 new McpTool(new McpToolDefinition("eidolon_get_asset_collection", "Read a collection state and ordered frame paths, prompts, seeds and errors.",
                     CollectionSchema()) { ReadOnly = true, Idempotent = true, OpenWorld = false }, GetAssetCollectionAsync),
                 new McpTool(new McpToolDefinition("eidolon_list_asset_collections", "List the latest 20 asset collections with IDs and completion counts.")
@@ -349,19 +351,14 @@ namespace Eidolon.App.Mcp
             });
         }
 
-        private JsonObject ImageSchema(bool editing)
+        private JsonObject ImageSchema()
         {
-            JsonArray required = new JsonArray("prompt");
-            if (editing == true)
-            {
-                required.Add("reference_path");
-            }
             return new JsonObject
             {
                 ["type"] = "object",
                 ["properties"] = new JsonObject
                 {
-                    ["prompt"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 16000, ["description"] = "Required image description, supplied as tags, phrases, sentences or a mixture. For ComfyUI, an installed local converter adapts this description to the captured checkpoint guidance; without it, provide suitable English input. Codex receives the original description directly without local conversion. Preserve subject/count, appearance, pose, composition, viewpoint, style and constraints. Read eidolon_get_instructions and the target checkpoint prompt_guidance first. For edits, describe the requested changes and reference details to preserve. Original input is retained in result metadata." },
+                    ["prompt"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 16000, ["description"] = "Required image description, supplied as tags, phrases, sentences or a mixture. For ComfyUI, an installed local converter adapts this description to the captured checkpoint guidance; without it, provide suitable English input. Codex receives the original description directly without local conversion. Preserve subject/count, appearance, pose, composition, viewpoint, style and constraints. Read eidolon_get_instructions and the target checkpoint prompt_guidance first. With reference_path, describe the requested changes and reference details to preserve. Original input is retained in result metadata." },
                     ["model_id"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 128 },
                     ["lora_ids"] = new JsonObject
                     {
@@ -376,7 +373,7 @@ namespace Eidolon.App.Mcp
                     ["preservation_prompt"] = new JsonObject { ["type"] = "string", ["maxLength"] = 8192, ["description"] = "Caller-confirmed reference features to preserve. Requires reference_path. For ComfyUI use concise English in the target checkpoint format, and remove features conflicting with the requested changes. An explicit empty string skips preservation instructions. If omitted with a reference, clients declaring sampling use MCP 2026-07-28 input_required or initialized 2025 Streamable HTTP POST SSE sampling; other clients must provide this argument explicitly." },
                     ["change_strength"] = new JsonObject { ["type"] = "number", ["minimum"] = 0.05, ["maximum"] = 0.95 }
                 },
-                ["required"] = required,
+                ["required"] = new JsonArray("prompt"),
                 ["additionalProperties"] = false
             };
         }
@@ -723,12 +720,7 @@ namespace Eidolon.App.Mcp
             }, token);
         }
 
-        private Task<McpToolResult> GenerateImageAsync(JsonObject arguments, McpToolCallContext context, CancellationToken token)
-        {
-            return QueueImageAsync(arguments, context, false, token);
-        }
-
-        private async Task<McpToolResult> QueueImageAsync(JsonObject arguments, McpToolCallContext context, bool editing, CancellationToken token)
+        private async Task<McpToolResult> GenerateImageAsync(JsonObject arguments, McpToolCallContext context, CancellationToken token)
         {
             try
             {
@@ -740,7 +732,7 @@ namespace Eidolon.App.Mcp
                 McpReferenceContinuation continuation = null;
                 if (string.IsNullOrEmpty(context.RequestState) == false)
                 {
-                    continuation = ReadReferenceContinuation(context.RequestState, context, editing);
+                    continuation = ReadReferenceContinuation(context.RequestState, context);
                     if (JsonNode.DeepEquals(continuation.Arguments, arguments) == false)
                     {
                         throw new ArgumentException("The reference continuation arguments changed. Start a new request.");
@@ -787,7 +779,7 @@ namespace Eidolon.App.Mcp
                         throw new ArgumentException("preservation_prompt requires reference_path.");
                     }
                 }
-                GenerationReferenceInput reference = await ReadReferenceAsync(arguments, editing, token).ConfigureAwait(false);
+                GenerationReferenceInput reference = await ReadReferenceAsync(arguments, token).ConfigureAwait(false);
                 McpGenerationOptions options = await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     EnsureAvailable(token);
@@ -828,7 +820,7 @@ namespace Eidolon.App.Mcp
                     else
                     {
                         RequireReferenceSampling(context);
-                        string requestState = CreateReferenceContinuation(arguments, options, reference, context, editing);
+                        string requestState = CreateReferenceContinuation(arguments, options, reference, context);
                         return await RequestReferenceFeaturesAsync(reference, prompt, requestState, token).ConfigureAwait(false);
                     }
                 }
@@ -846,13 +838,8 @@ namespace Eidolon.App.Mcp
                     {
                         throw new ArgumentException("Eidolon is not ready to accept an image request.");
                     }
-                    string titleKey = "EidolonText106";
-                    if (editing == true)
-                    {
-                        titleKey = "EidolonText456";
-                    }
                     token.ThrowIfCancellationRequested();
-                    WorkRequest request = _generation.EnqueueGeneration(options.Settings, prompt, options.Model, options.Loras, options.RemoveBackground, options.Seed, reference, titleKey);
+                    WorkRequest request = _generation.EnqueueGeneration(options.Settings, prompt, options.Model, options.Loras, options.RemoveBackground, options.Seed, reference, "EidolonText106");
                     JsonObject result = new JsonObject
                     {
                         ["accepted"] = true,
@@ -915,7 +902,7 @@ namespace Eidolon.App.Mcp
 
         private void EnsureReferenceGenerationEnvironment(JsonObject arguments, McpReferenceContinuation continuation)
         {
-            if (continuation.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+            if (continuation.ExpiresAtUtc <= _time.GetUtcNow())
             {
                 throw new ArgumentException("The reference continuation is invalid or expired. Start a new request.");
             }
@@ -964,7 +951,7 @@ namespace Eidolon.App.Mcp
             return result;
         }
 
-        private string CreateReferenceContinuation(JsonObject arguments, McpGenerationOptions options, GenerationReferenceInput reference, McpToolCallContext context, bool editing)
+        private string CreateReferenceContinuation(JsonObject arguments, McpGenerationOptions options, GenerationReferenceInput reference, McpToolCallContext context)
         {
             if (context.RequestId == null)
             {
@@ -978,7 +965,7 @@ namespace Eidolon.App.Mcp
             {
                 Arguments = (JsonObject)arguments.DeepClone(),
                 OriginalRequestId = context.RequestId.DeepClone(),
-                ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(5),
+                ExpiresAtUtc = _time.GetUtcNow().AddMinutes(5),
                 ReferenceSha256 = Convert.ToHexStringLower(SHA256.HashData(reference.ImageData)),
                 UseServerAssets = settings.UseServerAssets,
                 Options = new McpGenerationOptions
@@ -998,11 +985,11 @@ namespace Eidolon.App.Mcp
             byte[] protectedState = new byte[28 + payload.Length];
             RandomNumberGenerator.Fill(protectedState.AsSpan(0, 12));
             using AesGcm encryption = new AesGcm(_referenceContinuationKey, 16);
-            encryption.Encrypt(protectedState.AsSpan(0, 12), payload, protectedState.AsSpan(28), protectedState.AsSpan(12, 16), ReferenceContinuationPurpose(context, editing));
+            encryption.Encrypt(protectedState.AsSpan(0, 12), payload, protectedState.AsSpan(28), protectedState.AsSpan(12, 16), ReferenceContinuationPurpose(context));
             return Convert.ToBase64String(protectedState);
         }
 
-        private McpReferenceContinuation ReadReferenceContinuation(string requestState, McpToolCallContext context, bool editing)
+        private McpReferenceContinuation ReadReferenceContinuation(string requestState, McpToolCallContext context)
         {
             if (requestState.Length > ((MaximumContinuationBytes + 30) / 3) * 4)
             {
@@ -1022,7 +1009,7 @@ namespace Eidolon.App.Mcp
                 }
                 byte[] payload = new byte[protectedState.Length - 28];
                 using AesGcm encryption = new AesGcm(_referenceContinuationKey, 16);
-                encryption.Decrypt(protectedState.AsSpan(0, 12), protectedState.AsSpan(28), protectedState.AsSpan(12, 16), payload, ReferenceContinuationPurpose(context, editing));
+                encryption.Decrypt(protectedState.AsSpan(0, 12), protectedState.AsSpan(28), protectedState.AsSpan(12, 16), payload, ReferenceContinuationPurpose(context));
                 continuation = JsonSerializer.Deserialize<McpReferenceContinuation>(payload);
             }
             catch (FormatException)
@@ -1041,7 +1028,7 @@ namespace Eidolon.App.Mcp
             {
                 throw new ArgumentException("The reference continuation is invalid or expired. Start a new request.");
             }
-            if (continuation.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+            if (continuation.ExpiresAtUtc <= _time.GetUtcNow())
             {
                 throw new ArgumentException("The reference continuation is invalid or expired. Start a new request.");
             }
@@ -1069,19 +1056,14 @@ namespace Eidolon.App.Mcp
             return continuation;
         }
 
-        private byte[] ReferenceContinuationPurpose(McpToolCallContext context, bool editing)
+        private byte[] ReferenceContinuationPurpose(McpToolCallContext context)
         {
-            string toolName = "eidolon_generate_image";
-            if (editing == true)
-            {
-                toolName = "eidolon_edit_image";
-            }
             string protocolEra = "2025";
             if (context.IsModern == true)
             {
                 protocolEra = "2026-07-28";
             }
-            return Encoding.UTF8.GetBytes("Eidolon.ReferenceFeatures/v2\n" + protocolEra + "\n" + toolName + "\n" + context.AuthenticationScope + "\n" + context.SessionId);
+            return Encoding.UTF8.GetBytes("Eidolon.ReferenceFeatures/v2\n" + protocolEra + "\neidolon_generate_image\n" + context.AuthenticationScope + "\n" + context.SessionId);
         }
 
         private async Task<McpToolResult> RequestReferenceFeaturesAsync(GenerationReferenceInput reference, string prompt, string requestState, CancellationToken token)
@@ -1354,14 +1336,10 @@ namespace Eidolon.App.Mcp
             responseText.Append(text);
         }
 
-        private async Task<GenerationReferenceInput> ReadReferenceAsync(JsonObject arguments, bool editing, CancellationToken token)
+        private async Task<GenerationReferenceInput> ReadReferenceAsync(JsonObject arguments, CancellationToken token)
         {
             if (arguments["reference_path"] == null)
             {
-                if (editing == true)
-                {
-                    throw new ArgumentException("An edit requires reference_path.");
-                }
                 if (arguments.ContainsKey("change_strength") == true)
                 {
                     throw new ArgumentException("change_strength requires reference_path.");
@@ -1375,7 +1353,11 @@ namespace Eidolon.App.Mcp
             }
             await using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                 8192, FileOptions.Asynchronous);
-            if (stream.Length < 1 || stream.Length > GenerationReferenceInput.MaximumImageBytes)
+            if (stream.Length < 1)
+            {
+                throw new StudioException(StudioMessageCode.InvalidReferenceImage);
+            }
+            if (stream.Length > GenerationReferenceInput.MaximumImageBytes)
             {
                 throw new StudioException(StudioMessageCode.InvalidReferenceImage);
             }
@@ -1386,11 +1368,6 @@ namespace Eidolon.App.Mcp
                 ImageData = data,
                 ImageName = Path.GetFileName(path)
             };
-            if (editing == true)
-            {
-                reference.Mode = GenerationReferenceMode.Restyle;
-                reference.ChangeStrength = 0.35;
-            }
             if (arguments["change_strength"] != null)
             {
                 reference.ChangeStrength = arguments["change_strength"].GetValue<double>();
@@ -1448,9 +1425,13 @@ namespace Eidolon.App.Mcp
         private void EnsureAvailable(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (_session.IsClosing == true || _session.IsInitialized == false)
+            if (_session.IsClosing == true)
             {
-                throw new ArgumentException("Eidolon is closing or has not finished initialization.");
+                throw new ArgumentException("Eidolon is closing.");
+            }
+            if (_session.IsInitialized == false)
+            {
+                throw new ArgumentException("Eidolon has not finished initialization.");
             }
         }
 
@@ -1472,10 +1453,12 @@ namespace Eidolon.App.Mcp
             }
             if (settings.GenerationBackend == GenerationBackend.Codex)
             {
-                if (arguments.ContainsKey("model_id") == true || arguments.ContainsKey("lora_ids") == true
-                    || arguments.ContainsKey("seed") == true || arguments.ContainsKey("change_strength") == true)
+                foreach (string optionName in new[] { "model_id", "lora_ids", "seed", "change_strength" })
                 {
-                    throw new ArgumentException("Codex generation does not apply checkpoints, LoRAs, seeds or change_strength.");
+                    if (arguments.ContainsKey(optionName) == true)
+                    {
+                        throw new ArgumentException("Codex generation does not apply checkpoints, LoRAs, seeds or change_strength.");
+                    }
                 }
                 return new McpGenerationOptions { Settings = settings, Loras = new List<ModelAsset>(),
                     Seed = 0, RemoveBackground = removeBackground };
@@ -1507,7 +1490,11 @@ namespace Eidolon.App.Mcp
                     string value = id.GetValue<string>();
                     AssetItem item = _assets.Library.FirstOrDefault(asset => asset.Asset.Id == value && asset.Asset.Kind == AssetKind.Lora
                         && asset.Asset.Family == model.Family && asset.Asset.RuntimeRoot == model.RuntimeRoot);
-                    if (item == null || ids.Add(value) == false)
+                    if (item == null)
+                    {
+                        throw new ArgumentException("lora_ids must contain unique compatible available LoRAs.");
+                    }
+                    if (ids.Add(value) == false)
                     {
                         throw new ArgumentException("lora_ids must contain unique compatible available LoRAs.");
                     }
@@ -1525,7 +1512,7 @@ namespace Eidolon.App.Mcp
                 return _seeds.Next();
             }
             if (long.TryParse(arguments["seed"].ToJsonString(), System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out long seed) == false || seed < 0)
+                System.Globalization.CultureInfo.InvariantCulture, out long seed) == false)
             {
                 throw new ArgumentException("seed must be an integer from 0 to Int64.MaxValue.");
             }
@@ -1534,7 +1521,7 @@ namespace Eidolon.App.Mcp
 
         private JsonObject AssetCreationSchema()
         {
-            JsonObject schema = ImageSchema(false);
+            JsonObject schema = ImageSchema();
             JsonObject properties = schema["properties"].AsObject();
             properties.Remove("preservation_prompt");
             properties.Remove("model_id");
@@ -1989,7 +1976,7 @@ namespace Eidolon.App.Mcp
                     throw new ArgumentException(optionName + " is not supported by eidolon_create_views; new collections use GPT through Codex CLI.");
                 }
             }
-            GenerationReferenceInput reference = await ReadReferenceAsync(arguments, false, cancellationToken).ConfigureAwait(false);
+            GenerationReferenceInput reference = await ReadReferenceAsync(arguments, cancellationToken).ConfigureAwait(false);
             Task<(AssetCollection Collection, WorkRequest Request)> queuedCollectionTask = await Dispatcher.UIThread.InvokeAsync<Task<(AssetCollection Collection, WorkRequest Request)>>(() =>
             {
                 EnsureAvailable(cancellationToken);

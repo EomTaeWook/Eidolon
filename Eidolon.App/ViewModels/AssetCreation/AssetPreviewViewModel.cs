@@ -47,20 +47,11 @@ namespace Eidolon.App.ViewModels
                 }
                 return Session.IsClosing == false;
             });
-            RefreshCommand = Command(RefreshAsync, () =>
-            {
-                if (HasCollection == false)
-                {
-                    return false;
-                }
-                return Session.IsClosing == false;
-            });
         }
 
         public ObservableCollection<AssetFrameItem> Frames { get; private set; } = new ObservableCollection<AssetFrameItem>();
         public AsyncCommand ExportCommand { get; private set; }
         public AsyncCommand OpenExportCommand { get; private set; }
-        public AsyncCommand RefreshCommand { get; private set; }
         public AssetCollection Collection
         {
             get
@@ -100,13 +91,6 @@ namespace Eidolon.App.ViewModels
                 return _collection != null;
             }
         }
-        public bool HasFrames
-        {
-            get
-            {
-                return Frames.Any(frame => frame.HasImage == true);
-            }
-        }
         public bool HasSelectedImage
         {
             get
@@ -139,27 +123,6 @@ namespace Eidolon.App.ViewModels
                 return string.IsNullOrEmpty(_exportDirectory) == false;
             }
         }
-        public double ThumbnailWidth
-        {
-            get
-            {
-                return 200;
-            }
-        }
-        public double ThumbnailHeight
-        {
-            get
-            {
-                return 200;
-            }
-        }
-        public double FrameListHeight
-        {
-            get
-            {
-                return 520;
-            }
-        }
         public bool HasSeed
         {
             get
@@ -186,9 +149,12 @@ namespace Eidolon.App.ViewModels
         {
             get
             {
-                if (_collection != null && _collection.PixelArt == true)
+                if (_collection != null)
                 {
-                    return BitmapInterpolationMode.None;
+                    if (_collection.PixelArt == true)
+                    {
+                        return BitmapInterpolationMode.None;
+                    }
                 }
                 return BitmapInterpolationMode.HighQuality;
             }
@@ -237,15 +203,6 @@ namespace Eidolon.App.ViewModels
             Task load = LoadAsync(id, frameNumber, requestNumber, previousLoad);
             _loads.Add(load);
             return load;
-        }
-
-        public Task RefreshAsync()
-        {
-            if (_collection == null || Session.IsClosing == true)
-            {
-                return Task.CompletedTask;
-            }
-            return ShowAsync(_collection.Id);
         }
 
         private async Task LoadAsync(string collectionId, int frameNumber, int requestNumber, Task previousLoad)
@@ -459,10 +416,7 @@ namespace Eidolon.App.ViewModels
         private void NotifyCollection()
         {
             Raise(nameof(IsCurrent));
-            Raise(nameof(ThumbnailWidth));
-            Raise(nameof(ThumbnailHeight));
-            Raise(nameof(FrameListHeight));
-            foreach (string property in new[] { nameof(Collection), nameof(HasCollection), nameof(HasFrames), nameof(CanExport), nameof(Title), nameof(Interpolation), nameof(Preview), nameof(HasSeed), nameof(SeedCaption) })
+            foreach (string property in new[] { nameof(Collection), nameof(HasCollection), nameof(CanExport), nameof(Title), nameof(Interpolation), nameof(Preview), nameof(HasSeed), nameof(SeedCaption) })
             {
                 Raise(property);
             }
@@ -477,6 +431,8 @@ namespace Eidolon.App.ViewModels
         {
             ++_request;
             _loadLifetime?.Cancel();
+            // A load that failed earlier was already reported and must not fail the closing again.
+            _loads.RemoveAll(loadTask => loadTask.IsCompleted == true);
             try
             {
                 await Task.WhenAll(_loads);

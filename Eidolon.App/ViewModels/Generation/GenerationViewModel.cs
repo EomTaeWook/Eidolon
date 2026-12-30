@@ -49,7 +49,6 @@ namespace Eidolon.App.ViewModels
         public AsyncCommand ReadReferenceFeaturesCommand { get; private set; }
         public AsyncCommand ClearEditingMaskCommand { get; private set; }
         public AsyncCommand OpenEditingMaskCommand { get; private set; }
-        public AsyncCommand CloseEditingMaskCommand { get; private set; }
 
         public bool IsPartialEditing
         {
@@ -66,13 +65,12 @@ namespace Eidolon.App.ViewModels
                 if (value == true)
                 {
                     _editingReference.SetMode(GenerationReferenceMode.Inpaint);
-                    _editingReference.ChangeStrength = 0.65;
                 }
                 else
                 {
                     _editingReference.SetMode(GenerationReferenceMode.Restyle);
-                    _editingReference.ChangeStrength = 0.35;
                 }
+                ResetEditingStrength();
                 _editingMaskOpen = value;
                 RefreshReferenceInputs();
             }
@@ -960,6 +958,16 @@ namespace Eidolon.App.ViewModels
             return Task.CompletedTask;
         }
 
+        private void ResetEditingStrength()
+        {
+            if (IsPartialEditing == true)
+            {
+                _editingReference.ChangeStrength = 0.65;
+                return;
+            }
+            _editingReference.ChangeStrength = 0.35;
+        }
+
         private void RefreshReferenceInputs()
         {
             Raise(nameof(ReferenceThumbnail));
@@ -987,7 +995,7 @@ namespace Eidolon.App.ViewModels
             {
                 return;
             }
-            _editingReference.ChangeStrength = 0.35;
+            ResetEditingStrength();
             if (result.HasMetadata == true)
             {
                 EditingPrompt = result.Metadata.UserPrompt;
@@ -1479,12 +1487,6 @@ namespace Eidolon.App.ViewModels
                 }
                 return _editingReference.HasImage;
             });
-            CloseEditingMaskCommand = Command(() =>
-            {
-                _editingMaskOpen = false;
-                Raise(nameof(ShowEditingMaskEditor));
-                return Task.CompletedTask;
-            }, () => true);
         }
 
         private void OnAssetsChanged(object sender, PropertyChangedEventArgs args)

@@ -10,26 +10,29 @@ namespace Eidolon.Modeling
             return line.StartsWith(TextureCommand, StringComparison.Ordinal);
         }
 
-        public static bool IsUsable(string materialPath)
+        public static ModelingMaterialState GetState(string materialPath)
         {
             if (HasContent(materialPath) == false)
             {
-                return false;
+                return ModelingMaterialState.Missing;
             }
             try
             {
                 if (File.ReadLines(materialPath).Any(IsTextureCommand) == false)
                 {
-                    return true;
+                    return ModelingMaterialState.Usable;
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                // The file is there but cannot be read now. Copying it reports that failure.
-                return true;
+                return ModelingMaterialState.Unreadable;
             }
             // Painted parts read their colors from an image next to the material file.
-            return HasContent(Path.ChangeExtension(materialPath, ".png"));
+            if (HasContent(Path.ChangeExtension(materialPath, ".png")) == false)
+            {
+                return ModelingMaterialState.Missing;
+            }
+            return ModelingMaterialState.Usable;
         }
 
         private static bool HasContent(string path)

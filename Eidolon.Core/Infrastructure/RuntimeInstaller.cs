@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using Dignus.Log;
 using Eidolon.Core.Domain;
 
 namespace Eidolon.Core.Infrastructure
@@ -83,9 +84,16 @@ namespace Eidolon.Core.Infrastructure
             }
             RuntimeLayout layout = new(installDirectory);
             RuntimeManifest manifest = _json.Read<RuntimeManifest>(Path.Combine(layout.Root, "Runtime.json"));
-            if (manifest != null && (manifest.Owner != "Eidolon" || manifest.SchemaVersion != 1))
+            if (manifest != null)
             {
-                throw new StudioException(StudioMessageCode.InvalidInstallationOwner);
+                if (manifest.Owner != "Eidolon")
+                {
+                    throw new StudioException(StudioMessageCode.InvalidInstallationOwner);
+                }
+                if (manifest.SchemaVersion != 1)
+                {
+                    throw new StudioException(StudioMessageCode.InvalidInstallationOwner);
+                }
             }
             return _modules.Read(layout, manifest, token);
         }
@@ -146,7 +154,7 @@ namespace Eidolon.Core.Infrastructure
                 string tools = Path.Combine(layout.Root, "Tools");
                 if (File.Exists(layout.UvExecutable) == false)
                 {
-                    await ExtractAsync(uvZip, tools, false, cancellationToken).ConfigureAwait(false);
+                    await ExtractToolsAsync(uvZip, tools, cancellationToken).ConfigureAwait(false);
                 }
                 Dictionary<string, string> environment = EnvironmentFor(layout);
                 string installLog = Path.Combine(layout.LogDirectory, "Install.log");
@@ -159,9 +167,12 @@ namespace Eidolon.Core.Infrastructure
                 await InstallSourceAsync("kohya-ss/sd-scripts", RuntimeLayout.TrainingVersion, layout.TrainingDirectory).ConfigureAwait(false);
                 progress.Report(new WorkProgress(StudioMessageCode.DownloadingOutlineNodes));
                 string outlineDirectory = layout.OutlineNodesDirectory;
-                if (Directory.Exists(outlineDirectory) == false && Directory.Exists(outlineDirectory + ".disabled") == true)
+                if (Directory.Exists(outlineDirectory) == false)
                 {
-                    outlineDirectory += ".disabled";
+                    if (Directory.Exists(outlineDirectory + ".disabled") == true)
+                    {
+                        outlineDirectory += ".disabled";
+                    }
                 }
                 await InstallSourceAsync("Fannovel16/comfyui_controlnet_aux", RuntimeLayout.OutlineNodeRevision,
                     outlineDirectory, false).ConfigureAwait(false);
@@ -666,10 +677,92 @@ namespace Eidolon.Core.Infrastructure
             return "'" + value.Replace("'", "''") + "'";
         }
 
-        private async Task ExtractAsync(string archivePath, string destination, bool stripRoot,
-            CancellationToken cancellationToken)
+        private async Task ExtractAsync(string archivePath, string destination, bool stripRoot, CancellationToken cancellationToken)
         {
             string staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                await ExtractToStagingAsync(archivePath, staging, stripRoot, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                Directory.Move(staging, destination);
+            }
+            finally
+            {
+                DeleteStaging(staging);
+            }
+        }
+
+        private async Task ExtractToolsAsync(string archivePath, string toolsDirectory, CancellationToken cancellationToken)
+        {
+            if (Directory.Exists(toolsDirectory) == false)
+            {
+                await ExtractAsync(archivePath, toolsDirectory, false, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            // The prompt converter can be installed first and already use this folder. Add the missing files and keep everything else.
+            string staging = toolsDirectory + ".staging-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                await ExtractToStagingAsync(archivePath, staging, false, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (string extractedPath in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
+                {
+                    string installedPath = Path.Combine(toolsDirectory, Path.GetRelativePath(staging, extractedPath));
+                    EnsureUnlinkedDirectories(Path.GetDirectoryName(installedPath), toolsDirectory);
+                    if (File.Exists(installedPath) == true)
+                    {
+                        continue;
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(installedPath));
+                    File.Move(extractedPath, installedPath);
+                }
+            }
+            finally
+            {
+                DeleteStaging(staging);
+            }
+        }
+
+        // A linked folder would place the files outside the installation.
+        private void EnsureUnlinkedDirectories(string directory, string rootDirectory)
+        {
+            string currentPath = directory;
+            while (currentPath.Length >= rootDirectory.Length)
+            {
+                if (Directory.Exists(currentPath) == true)
+                {
+                    if ((File.GetAttributes(currentPath) & FileAttributes.ReparsePoint) != 0)
+                    {
+                        throw new StudioException(StudioMessageCode.InvalidInstallationOwner);
+                    }
+                }
+                currentPath = Path.GetDirectoryName(currentPath);
+            }
+        }
+
+        private void DeleteStaging(string staging)
+        {
+            if (Directory.Exists(staging) == false)
+            {
+                return;
+            }
+            try
+            {
+                Directory.Delete(staging, true);
+            }
+            catch (IOException error)
+            {
+                LogHelper.Error(error);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                LogHelper.Error(error);
+            }
+        }
+
+        private async Task ExtractToStagingAsync(string archivePath, string staging, bool stripRoot, CancellationToken cancellationToken)
+        {
             Directory.CreateDirectory(staging);
             using ZipArchive archive = ZipFile.OpenRead(archivePath);
             long expandedBytes = 0;
@@ -714,9 +807,6 @@ namespace Eidolon.Core.Infrastructure
                 await using FileStream output = File.Create(path);
                 await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            Directory.Move(staging, destination);
         }
     }
 }

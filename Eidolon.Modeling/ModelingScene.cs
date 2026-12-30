@@ -195,6 +195,7 @@ namespace Eidolon.Modeling
             }
             RecordFits(fits, removedNames);
             CheckFits(failedNames, problems);
+            CheckFitLoops(problems);
             CheckSize(problems);
             Dictionary<string, JsonObject> requestedDetails = CopyDetails();
             try
@@ -202,6 +203,8 @@ namespace Eidolon.Modeling
                 List<string> notes = new();
                 List<ModelingMesh> meshes = BuildMeshes(maximumTriangleCount, problems, notes, token);
                 FitDetails(meshes, problems, token);
+                // Fitting writes longer coordinates into the parts, so the project can outgrow the limit only now.
+                CheckSize(problems);
                 ThrowProblems(problems);
                 ModelingAssembly assembly = PaintParts(meshes, notes, token);
                 _fits.Clear();
@@ -320,6 +323,23 @@ namespace Eidolon.Modeling
             }
         }
 
+        private void CheckFitLoops(List<string> problems)
+        {
+            // Parts that rest on each other have no surface to start from. Leave out every fit that starts or ends outside a loop.
+            List<(string Name, string Target, Vector3 Direction)> looped = new(_fits);
+            int previousCount = -1;
+            while (looped.Count != previousCount)
+            {
+                previousCount = looped.Count;
+                looped = looped.Where(fit => looped.Any(other => other.Name == fit.Target)).Where(fit => looped.Any(other => other.Target == fit.Name)).ToList();
+            }
+            foreach ((string Name, string Target, Vector3 Direction) fit in looped)
+            {
+                _fits.Remove(fit);
+                AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": These parts are fitted to each other in a loop. Place one of them directly or fit it to another part.");
+            }
+        }
+
         private void CheckSize(List<string> problems)
         {
             // The saved project must open again. Count the parts after the whole plan because a correction may also remove some.
@@ -402,17 +422,12 @@ namespace Eidolon.Modeling
 
         private List<(string Name, string Target, Vector3 Direction)> OrderFits()
         {
-            // A corrected command is recorded last. Place each surface before the details that rest on it.
+            // A corrected command is recorded last. Place each surface before the details that rest on it. Loops were already reported.
             List<(string Name, string Target, Vector3 Direction)> remaining = new(_fits);
             List<(string Name, string Target, Vector3 Direction)> ordered = new(_fits.Count);
             while (remaining.Count > 0)
             {
                 int next = remaining.FindIndex(fit => remaining.Any(other => other.Name == fit.Target) == false);
-                if (next < 0)
-                {
-                    // Parts that wait for each other keep their listed order.
-                    next = 0;
-                }
                 ordered.Add(remaining[next]);
                 remaining.RemoveAt(next);
             }

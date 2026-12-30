@@ -154,6 +154,7 @@ namespace Eidolon.Core.Domain
         ModelingPreparing,
         ModelingPlanning,
         ModelingRendering,
-        ModelingReviewing
+        ModelingReviewing,
+        EngineResponseTimedOut
     }
 }

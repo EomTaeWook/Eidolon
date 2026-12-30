@@ -217,7 +217,8 @@ namespace Eidolon.App.Services
             string missingMaterialMessageKey = string.Empty;
             string materialFileName = string.Empty;
             string sourceMaterialPath = Path.ChangeExtension(sourcePath, ".mtl");
-            if (ModelingMaterialFile.IsUsable(sourceMaterialPath) == false)
+            // Copying a file that cannot be read now reports that failure.
+            if (ModelingMaterialFile.GetState(sourceMaterialPath) == ModelingMaterialState.Missing)
             {
                 missingMaterialMessageKey = "EidolonText871";
             }

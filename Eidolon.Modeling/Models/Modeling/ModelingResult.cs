@@ -2,12 +2,11 @@ namespace Eidolon.Modeling
 {
     public class ModelingResult
     {
-        public ModelingResult(string directoryPath, string projectPath, string glbPath, IReadOnlyList<string> renderPaths, int triangleCount)
+        public ModelingResult(string directoryPath, string projectPath, string glbPath, int triangleCount)
         {
             DirectoryPath = directoryPath;
             ProjectPath = projectPath;
             GlbPath = glbPath;
-            RenderPaths = renderPaths;
             TriangleCount = triangleCount;
         }
 
@@ -44,11 +43,6 @@ namespace Eidolon.Modeling
             get;
             internal init;
         } = string.Empty;
-
-        public IReadOnlyList<string> RenderPaths
-        {
-            get;
-        }
 
         public int TriangleCount
         {

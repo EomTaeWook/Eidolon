@@ -14,10 +14,7 @@
         <TextBlock Text="{Binding Session.CodexModelCaption}" ToolTip.Tip="{Binding Session.CodexModelCaption}" Classes="muted" FontSize="12" MaxWidth="320" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsCodexAgent}" />
       </StackPanel>
       <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,8,0,0" IsVisible="{Binding HasAgentStatusCaption}">
-        <StackPanel Spacing="4" VerticalAlignment="Center">
-          <TextBlock Text="{Binding AgentStatusCaption}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-          <TextBlock Text="{DynamicResource EidolonText823}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ShowGptWslReadOnly}" />
-        </StackPanel>
+        <TextBlock Text="{Binding AgentStatusCaption}" Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="{Binding AgentGuidanceLabel}" Command="{Binding OpenAgentGuidanceCommand}" ToolTip.Tip="{Binding AgentGuidanceUrl}" IsVisible="{Binding HasAgentGuidance}" MinHeight="32" Padding="10,4" FontSize="12" />
       </Grid>
     </Grid>

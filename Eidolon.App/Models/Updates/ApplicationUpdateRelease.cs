@@ -2,10 +2,9 @@ namespace Eidolon.App.Services
 {
     public class ApplicationUpdateRelease
     {
-        internal ApplicationUpdateRelease(string version, string tag, Uri page, Uri asset, string digest, long size)
+        internal ApplicationUpdateRelease(string version, Uri page, Uri asset, string digest, long size)
         {
             Version = version;
-            Tag = tag;
             ReleasePage = page;
             AssetUrl = asset;
             Sha256 = digest;
@@ -13,7 +12,6 @@ namespace Eidolon.App.Services
         }
 
         public string Version { get; }
-        public string Tag { get; }
         public Uri ReleasePage { get; }
         internal Uri AssetUrl { get; }
         public string Sha256 { get; }

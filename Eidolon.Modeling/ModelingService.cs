@@ -68,14 +68,6 @@ namespace Eidolon.Modeling
             _resultStore = resultStore;
         }
 
-        internal static IEnumerable<string> RenderFileNames
-        {
-            get
-            {
-                return RenderViews.Select(view => view.FileName);
-            }
-        }
-
         public static string FindClaudeExecutable()
         {
             string executableName = "claude";
@@ -265,12 +257,7 @@ namespace Eidolon.Modeling
                 List<string> buildNotes = new(assembly.Notes) { "Triangles: " + triangles + " in total. Largest parts: " + string.Join(", ", largest) + "." };
                 return (triangles, faces, quads, buildNotes);
             }, token).ConfigureAwait(false);
-            string project = scene.Serialize();
-            if (Encoding.UTF8.GetByteCount(project) > ModelingFiles.MaximumControlBytes)
-            {
-                throw new InvalidDataException("The saved modeling project would exceed the project size limit.");
-            }
-            await ModelingFiles.WriteNewTextAsync(Path.Combine(staging, "Model" + ProjectExtension), project, token).ConfigureAwait(false);
+            await ModelingFiles.WriteNewTextAsync(Path.Combine(staging, "Model" + ProjectExtension), scene.Serialize(), token).ConfigureAwait(false);
             return new ModelingDraft(staging, scene.GetVersion(), triangleCount, faceCount, quadCount, notes);
         }
 
@@ -450,7 +437,7 @@ namespace Eidolon.Modeling
             // The accepted folder is moved when the request completes. Viewers read a copy so they cannot block the move.
             string previewPath = Path.Combine(directory, "Control", "Preview" + round.ToString(CultureInfo.InvariantCulture) + ".glb");
             await Task.Run(() => File.Copy(Path.Combine(draft.DirectoryPath, "Model.glb"), previewPath), token).ConfigureAwait(false);
-            ModelingResult preview = new(directory, string.Empty, previewPath, Array.Empty<string>(), draft.TriangleCount)
+            ModelingResult preview = new(directory, string.Empty, previewPath, draft.TriangleCount)
             {
                 FaceType = input.FaceType,
                 FaceCount = draft.FaceCount,

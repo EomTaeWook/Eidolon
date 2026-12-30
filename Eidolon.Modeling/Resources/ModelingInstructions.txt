@@ -39,7 +39,7 @@ Command format
 - fit places a small ellipsoid center or every center of a thin loft on the visible surface of another named part. Use it for raised details such as eyes, buttons and cords. Target the outermost receiving part, such as the face layer under the eyes. The engine keeps the two screen coordinates and calculates depth from the final target triangles. Use front or back for world X,Y placement and left or right for Y,Z placement. Keep every projected center safely inside the target outline. Space sections closely on curved surfaces so the line between them stays visible. Use ordinary geometry for free ends, inset pieces and overhangs.
   {"op":"put","name":"trim","part":{"shape":"loft","center":[0,0,0],"rotation":[0,0,0],"sections":[[-0.12,0.8,0,0.006,0.006],[0,0.77,0,0.009,0.009],[0.12,0.8,0,0.006,0.006]],"segments":10,"subdivide":0,"color":[0.2,0.1,0.08]}}
   {"op":"fit","name":"trim","target":"panel","view":"front"}
-  Put fit commands last, after every put, subdivide and paint. They run in order after all geometry edits and save the resulting coordinates. Fit a supporting detail before fitting another detail onto it. A mirrored detail needs its own fit command.
+  Put fit commands last, after every put, subdivide and paint. They run in order after all geometry edits and save the resulting coordinates. Fit a supporting detail before fitting another detail onto it. Never fit parts to each other in a loop. A mirrored detail needs its own fit command.
 
 Geometry
 - Apply rotation in degrees around X, then Y, then Z to local coordinates, then add center. Use three sRGB color channels in [0,1]. Sizes and radii must be at least 0.0001. Keep all values finite and within ±10000.

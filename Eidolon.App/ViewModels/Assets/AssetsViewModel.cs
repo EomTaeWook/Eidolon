@@ -122,9 +122,12 @@ namespace Eidolon.App.ViewModels
                 {
                     return _strings.GetString("EidolonText398");
                 }
-                if (Session.HasLocalModelRuntime == false && Session.IsEngineConnected == false)
+                if (Session.HasLocalModelRuntime == false)
                 {
-                    return _strings.GetString("EidolonText407");
+                    if (Session.IsEngineConnected == false)
+                    {
+                        return _strings.GetString("EidolonText407");
+                    }
                 }
                 if (ComfyServerAddress.UsesServerAssets(Session.CreateActiveSettings(Session.Settings)) == true)
                 {
@@ -620,6 +623,7 @@ namespace Eidolon.App.ViewModels
         internal async Task ScanAssetsAsync(CancellationToken token)
         {
             DesktopSettings settings = Session.CreateActiveSettings(Session.Settings);
+            List<string> skippedFiles = new List<string>();
             if (ComfyServerAddress.UsesServerAssets(settings) == true)
             {
                 await _engine.EnsureReadyAsync(settings, _work.Progress, token);
@@ -627,9 +631,14 @@ namespace Eidolon.App.ViewModels
             }
             else
             {
-                await Task.Run(() => _assets.ScanAsync(settings, _work.Progress, token), token);
+                skippedFiles = await Task.Run(() => _assets.ScanAsync(settings, _work.Progress, token), token);
             }
             await RefreshAssetsAsync();
+            if (skippedFiles.Count > 0)
+            {
+                Session.Status = _strings.Format("EidolonText876", skippedFiles.Count, string.Join(", ", skippedFiles));
+                return;
+            }
             Session.Status = _strings.GetString("EidolonText223");
         }
 
@@ -766,12 +775,21 @@ namespace Eidolon.App.ViewModels
             }
             foreach (AssetItem item in Library)
             {
-                if (item.Asset.Kind == AssetKind.Lora && item.Asset.Family == SelectedModel.Asset.Family && item.Asset.Family != ModelFamily.Unknown)
+                if (item.Asset.Kind != AssetKind.Lora)
                 {
-                    AssetItem lora = new AssetItem(item.Asset, _strings) { IsSelected = selected.Contains(item.Asset.Id) };
-                    lora.PropertyChanged += OnLoraPropertyChanged;
-                    Loras.Add(lora);
+                    continue;
                 }
+                if (item.Asset.Family == ModelFamily.Unknown)
+                {
+                    continue;
+                }
+                if (item.Asset.Family != SelectedModel.Asset.Family)
+                {
+                    continue;
+                }
+                AssetItem lora = new AssetItem(item.Asset, _strings) { IsSelected = selected.Contains(item.Asset.Id) };
+                lora.PropertyChanged += OnLoraPropertyChanged;
+                Loras.Add(lora);
             }
             SelectedResumeLora = Loras.FirstOrDefault(item => item.Asset.Id == resumeId);
             Raise(nameof(HasAvailableLoras));
@@ -810,7 +828,16 @@ namespace Eidolon.App.ViewModels
             AvailableFamilies.Clear();
             foreach (FamilyChoice family in Families)
             {
-                if (family.Value == ModelFamily.Unknown || installed.Contains(family.Value) == true || needsClassification == true)
+                bool isAvailable = installed.Contains(family.Value);
+                if (family.Value == ModelFamily.Unknown)
+                {
+                    isAvailable = true;
+                }
+                if (needsClassification == true)
+                {
+                    isAvailable = true;
+                }
+                if (isAvailable == true)
                 {
                     AvailableFamilies.Add(family);
                 }
@@ -847,14 +874,19 @@ namespace Eidolon.App.ViewModels
             }
             PrepareModelsCommand = Command(() =>
             {
-                if (HasAvailableModels == false && Session.HasLocalModelRuntime == false && Session.IsEngineConnected == false)
-                {
-                    return Navigation.OpenEngineSettingsAsync();
-                }
-                else
+                if (HasAvailableModels == true)
                 {
                     return Navigation.OpenModelsAsync();
                 }
+                if (Session.HasLocalModelRuntime == true)
+                {
+                    return Navigation.OpenModelsAsync();
+                }
+                if (Session.IsEngineConnected == true)
+                {
+                    return Navigation.OpenModelsAsync();
+                }
+                return Navigation.OpenEngineSettingsAsync();
             }, () => Session.IsInitialized == true && Session.IsClosing == false);
             OpenModelDirectoryCommand = Command(() => _dialogs.OpenFolderAsync(ModelDirectory), () => CanOpenModelDirectories);
             OpenLoraDirectoryCommand = Command(() => _dialogs.OpenFolderAsync(LoraDirectory), () => CanOpenModelDirectories);

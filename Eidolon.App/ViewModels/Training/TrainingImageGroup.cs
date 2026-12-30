@@ -126,7 +126,11 @@ namespace Eidolon.App.ViewModels
         private async Task PickFolderAsync()
         {
             string directory = await _dialogs.PickFolderAsync(Label);
-            if (string.IsNullOrEmpty(directory) == true || _disposed == true)
+            if (string.IsNullOrEmpty(directory) == true)
+            {
+                return;
+            }
+            if (_disposed == true)
             {
                 return;
             }
@@ -163,7 +167,8 @@ namespace Eidolon.App.ViewModels
             {
                 foreach (string path in paths)
                 {
-                    if (_disposed == true || _canEdit() == false)
+                    // Images the user already chose are added even when editing is blocked meanwhile, for example by a model scan.
+                    if (_disposed == true)
                     {
                         return;
                     }
@@ -178,7 +183,12 @@ namespace Eidolon.App.ViewModels
                         using FileStream stream = File.OpenRead(fullPath);
                         return Bitmap.DecodeToWidth(stream, 64);
                     }, _lifetime);
-                    if (_disposed == true || _canEdit() == false)
+                    if (_disposed == true)
+                    {
+                        thumbnail.Dispose();
+                        return;
+                    }
+                    if (_lifetime.IsCancellationRequested == true)
                     {
                         thumbnail.Dispose();
                         return;
@@ -208,9 +218,12 @@ namespace Eidolon.App.ViewModels
 
         private Task RemoveImageAsync(object value)
         {
-            if (value is TrainingImageItem image && Images.Remove(image) == true)
+            if (value is TrainingImageItem image)
             {
-                image.Dispose();
+                if (Images.Remove(image) == true)
+                {
+                    image.Dispose();
+                }
             }
             return Task.CompletedTask;
         }

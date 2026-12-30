@@ -4,13 +4,13 @@ Eidolon 앱 초기화가 끝나면 MCP 서버가 자동으로 시작된다. MCP 
 
 ## 호출자 모델과 유지 특징 왕복
 
-같은 HTTP 서버와 생성·편집 도구에서 공식 MCP의 두 세대를 함께 지원한다. 이는 [공식 SDK dual-era 예제](https://github.com/modelcontextprotocol/typescript-sdk/tree/main/examples/dual-era)처럼 `2025` 초기화 경로와 `2026-07-28` 요청별 경로를 함께 처리하는 방식이다. 전송·프로토콜 세대의 선택은 `MCP.Core`가 맡고 App의 유지 특징·생성 처리 메서드는 공유한다.
+같은 HTTP 서버와 생성 도구에서 공식 MCP의 두 세대를 함께 지원한다. 이는 [공식 SDK dual-era 예제](https://github.com/modelcontextprotocol/typescript-sdk/tree/main/examples/dual-era)처럼 `2025` 초기화 경로와 `2026-07-28` 요청별 경로를 함께 처리하는 방식이다. 전송·프로토콜 세대의 선택은 `MCP.Core`가 맡고 App의 유지 특징·생성 처리 메서드는 공유한다.
 
 `2026-07-28`은 [MRTR](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr)을 사용한다. 추가 입력을 요구하면 `result.resultType`이 `input_required`이고 최종 응답은 `complete`다. 해당 요청의 `params._meta["io.modelcontextprotocol/clientCapabilities"].sampling`을 객체로 선언한 클라이언트에만 요청하며 초기화나 이전 요청의 선언을 재사용하지 않는다. `sampling/createMessage`는 이 세대에서 비권장이지만 현재 공식 규격에 남아 있는 기능이다.
 
 `2025`는 [공식 Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)의 초기화·세션과 POST 응답 SSE를 사용한다. 초기화에서 sampling을 선언한 유효한 세션에만 같은 특징 요청을 보낸다. WebSocket이나 별도 커스텀 전송은 추가하지 않는다.
 
-`eidolon_generate_image`와 `eidolon_edit_image`의 `preservation_prompt`는 호출자가 확정한 원본 유지 특징이다. 참고 이미지가 있을 때 직접 전달하면 그 값을 권위로 사용하고 추가 분석 없이 요청 사본에 고정한다. ComfyUI에는 대상 모델의 `prompt_guidance`에 맞는 간결한 영어 특징을 제공하고, 변경 요청과 충돌하는 항목은 호출자가 정리한다. 빈 문자열은 보존 지침을 명시적으로 생략한다. 원본 없는 일반 생성은 기존대로 동작하며, 원본 없이 이 필드만 전달하는 것은 거절한다.
+`eidolon_generate_image`의 `preservation_prompt`는 호출자가 확정한 원본 유지 특징이다. 참고 이미지가 있을 때 직접 전달하면 그 값을 권위로 사용하고 추가 분석 없이 요청 사본에 고정한다. ComfyUI에는 대상 모델의 `prompt_guidance`에 맞는 간결한 영어 특징을 제공하고, 변경 요청과 충돌하는 항목은 호출자가 정리한다. 빈 문자열은 보존 지침을 명시적으로 생략한다. 원본 없는 일반 생성은 기존대로 동작하며, 원본 없이 이 필드만 전달하는 것은 거절한다.
 
 참고 이미지가 있고 이 필드를 생략한 경우 `2026-07-28` 지원 클라이언트에는 다음 흐름을 사용한다.
 
@@ -27,7 +27,7 @@ Eidolon 앱 초기화가 끝나면 MCP 서버가 자동으로 시작된다. MCP 
 
 ```json
 {
-  "name": "eidolon_edit_image",
+  "name": "eidolon_generate_image",
   "arguments": {
     "prompt": "Change only the hat to red",
     "reference_path": "D:/Images/character.png"
@@ -60,11 +60,11 @@ Eidolon 앱 초기화가 끝나면 MCP 서버가 자동으로 시작된다. MCP 
 
 ### 2025 특징 요청
 
-초기화에서 `capabilities.sampling`을 선언하고 `notifications/initialized`를 마친 유효 세션의 참고 생성·편집 요청도 같은 처리 메서드와 특징 입력을 사용한다. `MCP.Core`는 내부 입력 요구 결과를 해당 `tools/call`의 POST 응답 SSE에 공식 `sampling/createMessage` JSON-RPC 요청으로 보낸다. 클라이언트는 그 서버 요청 ID에 대응하는 JSON-RPC 결과나 오류를 같은 MCP 주소에 별도 POST하고 서버는 수락한 응답에 빈 HTTP 202를 반환한다. 응답은 해당 세션·인증·서버 요청 ID에만 연결하며 한 번만 수락한다.
+초기화에서 `capabilities.sampling`을 선언하고 `notifications/initialized`를 마친 유효 세션의 참고 생성 요청도 같은 처리 메서드와 특징 입력을 사용한다. `MCP.Core`는 내부 입력 요구 결과를 해당 `tools/call`의 POST 응답 SSE에 공식 `sampling/createMessage` JSON-RPC 요청으로 보낸다. 클라이언트는 그 서버 요청 ID에 대응하는 JSON-RPC 결과나 오류를 같은 MCP 주소에 별도 POST하고 서버는 수락한 응답에 빈 HTTP 202를 반환한다. 응답은 해당 세션·인증·서버 요청 ID에만 연결하며 한 번만 수락한다.
 
 라이브러리는 수락한 특징 응답을 원래 RPC ID와 서버 전용 내부 재진입 표식으로 같은 도구 처리 메서드에 연결한다. App이 생성 큐에 넣는 시점은 특징 응답과 재개 검증이 끝난 뒤이며 원래 도구 호출은 SSE의 최종 도구 응답으로 마친다. `2025` 클라이언트가 MRTR의 `inputResponses`·`requestState`를 직접 보내거나 `tools/call`을 재시도하는 방식은 사용하지 않는다. 호출 취소·시간 초과·서버 종료는 대기 중인 sampling 응답을 정리하며, 거부·오류·취소된 응답으로 생성 큐에 진입하지 않는다. 이미 접수한 생성의 취소는 기존 업무 취소 도구를 사용한다.
 
-sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 않는 클라이언트는 참고 생성·편집에 `preservation_prompt`를 직접 제공한다. 생략하면 필요한 입력을 안내하는 도구 오류를 받고 생성은 접수되지 않는다. 보존을 원하지 않으면 `preservation_prompt: ""`를 명시한다. 직접 제공하는 새 요청에는 이전 왕복의 `requestState`·`inputResponses`를 붙이지 않는다. 다면도 도구의 입력과 기존 일반 생성·학습·삭제·취소 범위는 이 기능으로 바꾸지 않는다.
+sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 않는 클라이언트는 참고 생성에 `preservation_prompt`를 직접 제공한다. 생략하면 필요한 입력을 안내하는 도구 오류를 받고 생성은 접수되지 않는다. 보존을 원하지 않으면 `preservation_prompt: ""`를 명시한다. 직접 제공하는 새 요청에는 이전 왕복의 `requestState`·`inputResponses`를 붙이지 않는다. 다면도 도구의 입력과 기존 일반 생성·학습·삭제·취소 범위는 이 기능으로 바꾸지 않는다.
 
 ### 상태와 책임 경계
 
@@ -88,7 +88,6 @@ sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 �
 | `eidolon_cancel_work` | 생성·편집·학습·다면도·모델 관리 등 공용 큐에서 실행 중이거나 기다리는 요청 하나 취소 |
 | `eidolon_clear_pending` | 현재 작업은 유지하고 공용 큐에서 기다리는 요청 전체 비우기 |
 | `eidolon_generate_image` | 설명과 선택적 참고 이미지로 생성 요청 추가 |
-| `eidolon_edit_image` | 참고 이미지와 설명으로 그림체 편집 요청 추가 |
 | `eidolon_list_images` | 현재 출력 폴더의 PNG 경로와 저장된 생성 조건을 페이지로 조회 |
 | `eidolon_create_views` | GPT(Codex CLI)로 정면·좌측·우측·후면 4방향 다면도 초안 제작 요청 추가 |
 | `eidolon_get_asset_collection` | 묶음 상태와 항목별 이미지·설명·시드·오류 조회 |
@@ -105,7 +104,7 @@ sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 �
 
 `positive_prompt`·`negative_prompt`를 제공하면 해당 요청의 지침만 대체한다. 빈 문자열은 해당 지침을 비운다. 생략한 지침은 저장된 설정을 사용한다. 저장 설정·프리셋·생성 및 편집 입력칸은 변경하지 않는다. LoRA 트리거 → 사용자 설명 → 요청 지침의 합성 순서는 기존 생성 서비스를 따른다.
 
-일반·참고 생성과 그림체 편집의 `prompt`는 태그·구문·문장 또는 혼합형으로 전달할 수 있다. ComfyUI에서 로컬 변환기가 설치되어 있으면 앱이 요청에 고정된 체크포인트의 안내로 영어 형식을 정리한 뒤 같은 FIFO에서 생성한다. 입력이 태그여도 문장형 모델의 출력까지 태그로 고정하지 않으며, 문장 입력도 태그 중심 모델의 안내에 맞춰 정리한다. Codex 방식은 로컬 변환 없이 원문을 기존 Codex 이미지 생성·편집으로 바로 전달한다. UI의 변환문 확인 단계는 MCP에 추가하지 않는다. 원문은 `UserPrompt`, 실제 합성 결과는 `PositivePrompt`에 남는다. `accepted=true` 응답에는 접수한 원문·지침을 반환하며 최종 적용문은 완료 후 이미지 메타데이터에서 확인한다. ComfyUI 변환기 미설치 상태에서는 입력을 그대로 사용하므로 클라이언트가 대상 모델에 적합한 영어 프롬프트를 작성해야 한다.
+일반·참고 생성의 `prompt`는 태그·구문·문장 또는 혼합형으로 전달할 수 있다. ComfyUI에서 로컬 변환기가 설치되어 있으면 앱이 요청에 고정된 체크포인트의 안내로 영어 형식을 정리한 뒤 같은 FIFO에서 생성한다. 입력이 태그여도 문장형 모델의 출력까지 태그로 고정하지 않으며, 문장 입력도 태그 중심 모델의 안내에 맞춰 정리한다. Codex 방식은 로컬 변환 없이 원문을 기존 Codex 이미지 생성으로 바로 전달한다. UI의 변환문 확인 단계는 MCP에 추가하지 않는다. 원문은 `UserPrompt`, 실제 합성 결과는 `PositivePrompt`에 남는다. `accepted=true` 응답에는 접수한 원문·지침을 반환하며 최종 적용문은 완료 후 이미지 메타데이터에서 확인한다. ComfyUI 변환기 미설치 상태에서는 입력을 그대로 사용하므로 클라이언트가 대상 모델에 적합한 영어 프롬프트를 작성해야 한다.
 
 요청별 `positive_prompt`·`negative_prompt`와 저장 지침·LoRA 트리거는 로컬 변환기가 다시 작성하지 않는다. 클라이언트는 요청별 지침을 대상 모델의 안내에 맞는 영어 태그·구문·문장으로 작성하며 제외 조건은 `negative_prompt`에 둔다. 다면도·선택 재생성과 학습 캡션은 기존 영어 작성 계약을 유지하며 로컬 자동 변환 대상에 포함하지 않는다. 요청에 필요한 대상·개수·포즈·관계·시점·스타일·제외 조건을 보존하고 요청하지 않은 품질·수위·출처 태그를 임의로 추가하지 않는다. 선택 입력의 생략·지침을 비우는 빈 문자열과 기존 저장 지침은 유지한다.
 
@@ -122,9 +121,9 @@ sampling을 선언하지 않았거나 해당 세대의 왕복을 지원하지 �
 
 태그 순서는 읽기 쉬운 구성 권고이며 앞쪽일수록 반드시 더 높은 가중치가 적용된다고 보장하지 않는다. 캐릭터·작가·스타일은 사용자 요청에 맞는 경우에만 추가한다. LoRA 항목은 대상 체크포인트 안내를 따르며 등록된 호출 단어의 자동 적용을 유지한다. 모델 안내는 App의 AssetsViewModel.GetModelPromptGuidance가 소유하며 MCP 응답과 로컬 프롬프트 변환에서 같은 내용을 사용한다. 안내 조회 자체는 UI 입력과 저장 설정을 변경하지 않는다. 별도 태그 저장소·모델 등록부·실행 시 모델 카드 다운로드는 추가하지 않는다.
 
-`reference_path`는 읽을 수 있는 절대 파일 경로다. 입력 파일은 요청 추가 전에 바이트 사본으로 읽고 원본은 유지한다. 최대 입력은 기존 32 MiB·4천만 픽셀 경계를 사용하며 실제 디코딩은 기존 생성 서비스가 담당한다. 생성의 참고 강도는 기본 0.65, 편집은 0.35이며 0.05~0.95를 허용한다. 편집에서는 참고 이미지가 필수다.
+`reference_path`는 읽을 수 있는 절대 파일 경로다. 입력 파일은 요청 추가 전에 바이트 사본으로 읽고 원본은 유지한다. 최대 입력은 기존 32 MiB·4천만 픽셀 경계를 사용하며 실제 디코딩은 기존 생성 서비스가 담당한다. 참고 강도는 기본 0.65이며 0.05~0.95를 허용한다.
 
-ComfyUI 방식의 `eidolon_edit_image`는 UI 편집과 같은 Canny 외곽선·ControlNet 조건을 자동 적용한다. 기존 `reference_path`·`change_strength`를 사용하며 새 옵션은 요구하지 않는다. 관리 로컬 엔진은 첫 편집 때 필요한 SDXL 또는 SD 1.5 Canny 가중치를 준비하고, 외부 서버에 필요한 파일·노드가 없으면 작업 오류로 알린다. `eidolon_get_status`로 준비·작업 오류를 확인하고 `eidolon_list_images`의 `metadata.OutlineControlModel`·`metadata.OutlineControlStrength`로 실제 적용 조건을 확인한다. 이 조건은 원본 포즈·구도의 유지를 돕는 편집용이며, 참고 생성과 다면도에는 적용하지 않는다. Codex 편집은 기존 내장 이미지 편집을 사용한다.
+MCP에는 이미지 편집 도구를 두지 않는다. 그림체 변경과 부분 고치기는 앱의 [이미지 편집](ImageEditing.md) 화면에서 실행한다. 앱에서 만든 편집 결과도 `eidolon_list_images`로 조회할 수 있으며 `metadata.OutlineControlModel`·`metadata.OutlineControlStrength`에 적용한 외곽선 조건이 남는다. MCP의 참고 생성과 다면도에는 이 조건을 적용하지 않는다.
 
 ## 모델·LoRA 삭제
 
@@ -264,7 +263,7 @@ MCP 취소는 HTTP 호출, 접수 후 실행 중인 업무, 아직 대기 중인
 
 `eidolon_create_views`에는 `reference_path`만 필수이며 `prompt`는 선택 입력이다. 대상 설명이 없으면 기준 이미지의 같은 대상을 요청한다. 캐릭터·물체 구분 없이 정면·좌측·우측·후면 순서로 4항목을 만들며 방향 종류나 장수를 입력하지 않는다. 우측·좌측은 대상 자신의 면을 뜻하며 각각의 실제 방향을 요청한다. 스프라이트 생성 도구와 `action`·`frame_count`·`fps`·`frame_descriptions` 인자는 제공하지 않는다.
 
-새 다면도는 저장된 이미지 생성 방식과 관계없이 GPT(Codex CLI의 기존 이미지 생성 경로)를 사용한다. 저장한 Codex 실행 경로·모델과 공통 지침을 사용하며, 필요하면 요청의 `positive_prompt`·`negative_prompt`로 지침 사본을 바꿀 수 있다. `model_id`·`lora_ids`·`seed`·`change_strength`는 스키마에 없으며 지정하면 접수 전에 인자 오류를 반환한다. 배경 투명화 기본값은 true이며 내장 이미지 생성에 알파 출력을 요청한다. `frame_size`는 내보낼 정사각형 크기(기본 1024, 16~2048), `columns`는 시트 열 수(기본 5, 1~32), `pixel_art`는 픽셀 아트 설명과 nearest 보간을 지정한다. 이 호출은 참고 생성 초안이며 대상 유지·기하학적으로 정확한 다면도를 보장하지 않는다.
+새 다면도는 저장된 이미지 생성 방식과 관계없이 GPT(Codex CLI의 기존 이미지 생성 경로)를 사용한다. 저장한 Codex 실행 경로·모델과 공통 지침을 사용하며, 필요하면 요청의 `positive_prompt`·`negative_prompt`로 지침 사본을 바꿀 수 있다. `model_id`·`lora_ids`·`seed`·`change_strength`는 스키마에 없으며 지정하면 접수 전에 인자 오류를 반환한다. 배경 투명화 기본값은 true이며 내장 이미지 생성에 알파 출력을 요청한다. `frame_size`는 내보낼 정사각형 크기(기본 1024, 16~2048), `columns`는 시트 열 수(기본 4, 1~4), `pixel_art`는 픽셀 아트 설명과 nearest 보간을 지정한다. 이 호출은 참고 생성 초안이며 대상 유지·기하학적으로 정확한 다면도를 보장하지 않는다.
 
 응답에는 `accepted`·`collection_id`·`generation_backend`(`Codex`)·`codex_model`·`codex_reasoning_effort`(빈 문자열은 모델 기본값)가 포함되며 완료를 뜻하지 않는다. `eidolon_get_asset_collection`에 `collection_id`를 주어 완료를 조회한다. 조회 결과는 묶음 DTO의 `Settings`·`State`·`Frames`와 항목의 `Number`·`ImagePath`·`SourceJobId`·`Seed`(요청 시드)·`ImageSeed`(현재 이미지의 실제 시드)·`ErrorCode`·`ErrorArguments`를 포함한다. Codex의 DTO 시드 필드는 0이며 적용된 시드를 뜻하지 않는다. 이전 ComfyUI 묶음의 저장 시드는 그대로 조회할 수 있다. 묶음 조건은 요청 당시의 사본이며 나중의 설정 변경에 영향받지 않는다.
 
@@ -337,7 +336,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 현재 변경은 빌드·테스트·클라이언트 접속 검증을 수행하지 않았다.
 
-생성·편집·에셋 제작 도구는 저장된 생성 방식을 사용합니다. Codex 방식에서는 체크포인트·LoRA·시드·변경 강도 인자를 지정하면 오류를 반환하며, 응답에는 생성 방식과 Codex 실행 모델·추론 레벨을 제공합니다. 공통 지침의 요청별 사본과 참고 이미지는 기존 Codex 생성 경계로 전달합니다.
+이미지 생성 도구는 저장된 생성 방식을 사용하고, 새 다면도는 GPT(Codex CLI)로 고정합니다. Codex 방식에서는 체크포인트·LoRA·시드·변경 강도 인자를 지정하면 오류를 반환하며, 응답에는 생성 방식과 Codex 실행 모델·추론 레벨을 제공합니다. 공통 지침의 요청별 사본과 참고 이미지는 기존 Codex 생성 경계로 전달합니다.
 
 ## 3D 모델링 도구
 
@@ -397,7 +396,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 아스트라의 [렌더 검토와 수정](Modeling.md#렌더-검토와-수정)이 중단되어 마지막 채택본을 저장한 경우 완료 응답에 `review_incomplete`가 `true`로 추가된다. 이 경우에도 완료 응답의 경로에서 결과를 열 수 있다.
 
-인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없거나 비어 있으면 두 경로를 모두 넣지 않는다. 재질 파일이 가리키는 PNG가 없거나 비어 있을 때도 같으며, 앱에서 OBJ를 저장할 때와 같은 기준이다. 무늬를 칠한 부품이 있으면 `texture_path`에 PNG 경로를 넣으며, 이 파일은 OBJ·MTL과 함께 옮겨야 한다. GLB는 같은 그림을 안에 담고 있다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
+인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없거나 비어 있거나 읽을 수 없으면 `obj_path`만 넣으며, 이때 OBJ에는 색이 없다. 재질 파일이 가리키는 PNG가 없거나 비어 있을 때도 같다. 무늬를 칠한 부품이 있으면 `texture_path`에 PNG 경로를 넣으며, 이 파일은 OBJ·MTL과 함께 옮겨야 한다. GLB는 같은 그림을 안에 담고 있다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
 
 | `state` | 확인 근거 |
 | --- | --- |
