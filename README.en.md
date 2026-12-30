@@ -10,11 +10,11 @@ Choose ComfyUI or your installed Codex, then work with shared generation guideli
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.14-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.14-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.14-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.15-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.15-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.15-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-osx-x64.app.zip) |
 
-[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.14)
+[Release notes](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.15)
 
 On Windows, run the single `.exe`. On Mac, extract the ZIP, move `Eidolon.app` to a writable Applications folder, and open it in Finder. No separate .NET installation is required. The Mac apps are ad-hoc signed without Apple notarization; the first launch may require approval under Privacy & Security in System Settings.
 
@@ -122,7 +122,7 @@ dotnet run --project Eidolon.App/Eidolon.App.csproj
 
 ## MCP
 
-The MCP server starts automatically after app initialization. Register `http://127.0.0.1:8190/mcp` with your client. View the server status or manually stop and start it in **Settings > MCP connection**. Generation, editing, results, asset creation, 3D modeling, and LoRA training use the same job queue as the UI. Queue a modeling job with `eidolon_model_3d` and retrieve its result with `eidolon_get_modeling_result`. Training accepts absolute image or folder paths for white and black backgrounds directly and trains both groups into one LoRA. Per-request guidelines leave saved settings unchanged. See [MCP usage](Docs/Mcp.md) for examples and connection details.
+The MCP server starts automatically after app initialization. Register `http://127.0.0.1:8190/mcp` with your client. View the server status or manually stop and start it in **Settings > MCP connection**. Image generation, results, asset creation, 3D modeling, and LoRA training use the same job queue as the UI. Queue a modeling job with `eidolon_model_3d` and retrieve its result with `eidolon_get_modeling_result`. Training accepts absolute image or folder paths for white and black backgrounds directly and trains both groups into one LoRA. Per-request guidelines leave saved settings unchanged. See [MCP usage](Docs/Mcp.md) for examples and connection details.
 
 ## Technology
 

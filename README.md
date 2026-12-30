@@ -10,11 +10,11 @@ ComfyUI와 설치된 Codex 중 생성 방식을 선택하고, 공통 생성 지�
 
 | 운영체제 | 다운로드 |
 |---|---|
-| Windows x64 | [Eidolon-v1.0.14-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-win-x64.exe) |
-| macOS 14+ · Apple Silicon | [Eidolon-v1.0.14-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-arm64.app.zip) |
-| macOS 14+ · Intel | [Eidolon-v1.0.14-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.14/Eidolon-v1.0.14-osx-x64.app.zip) |
+| Windows x64 | [Eidolon-v1.0.15-win-x64.exe](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-win-x64.exe) |
+| macOS 14+ · Apple Silicon | [Eidolon-v1.0.15-osx-arm64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-osx-arm64.app.zip) |
+| macOS 14+ · Intel | [Eidolon-v1.0.15-osx-x64.app.zip](https://github.com/EomTaeWook/Eidolon/releases/download/v1.0.15/Eidolon-v1.0.15-osx-x64.app.zip) |
 
-[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.14)
+[릴리스 정보](https://github.com/EomTaeWook/Eidolon/releases/tag/v1.0.15)
 
 Windows는 단일 `.exe`를 실행하세요. 맥은 ZIP을 풀고 `Eidolon.app`을 쓰기 가능한 Applications 폴더로 옮긴 뒤 Finder에서 실행하세요. 별도 .NET 설치는 필요 없습니다. 맥 배포는 ad-hoc 서명이며 Apple 공증이 없어 최초 실행 시 시스템 설정의 개인정보 보호 및 보안에서 허용이 필요할 수 있습니다.
 
@@ -122,7 +122,7 @@ dotnet run --project Eidolon.App/Eidolon.App.csproj
 
 ## MCP 연결
 
-앱 초기화가 끝나면 MCP 서버가 자동으로 시작됩니다. `http://127.0.0.1:8190/mcp`를 MCP 클라이언트에 등록하고 **설정 → MCP 연결**에서 서버 상태 확인과 수동 정지·시작을 할 수 있습니다. 이미지 생성·편집과 결과 조회, 에셋 제작·3D 모델링·LoRA 학습도 UI와 같은 작업 큐를 사용합니다. 모델링은 `eidolon_model_3d`로 접수하고 `eidolon_get_modeling_result`에서 결과를 조회합니다. 학습은 흰색·검정색 배경별 이미지나 폴더의 절대 경로를 직접 받아 LoRA 하나를 만듭니다. 요청별 생성 지침은 저장 설정을 변경하지 않습니다. 호출 예시와 연결 안내는 [MCP 사용법](Docs/Mcp.md)을 참고하세요.
+앱 초기화가 끝나면 MCP 서버가 자동으로 시작됩니다. `http://127.0.0.1:8190/mcp`를 MCP 클라이언트에 등록하고 **설정 → MCP 연결**에서 서버 상태 확인과 수동 정지·시작을 할 수 있습니다. 이미지 생성과 결과 조회, 에셋 제작·3D 모델링·LoRA 학습도 UI와 같은 작업 큐를 사용합니다. 모델링은 `eidolon_model_3d`로 접수하고 `eidolon_get_modeling_result`에서 결과를 조회합니다. 학습은 흰색·검정색 배경별 이미지나 폴더의 절대 경로를 직접 받아 LoRA 하나를 만듭니다. 요청별 생성 지침은 저장 설정을 변경하지 않습니다. 호출 예시와 연결 안내는 [MCP 사용법](Docs/Mcp.md)을 참고하세요.
 
 ## 기술 방향
 
