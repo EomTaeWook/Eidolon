@@ -383,6 +383,7 @@ namespace Eidolon.Modeling
                 }
                 int index = meshes.FindIndex(mesh => mesh.Name == fit.Name);
                 ModelingMesh target = meshes.Find(mesh => mesh.Name == fit.Target);
+                JsonObject listed = _parts[fit.Name].DeepClone().AsObject();
                 try
                 {
                     ModelingGeometry.FitSurface(_parts[fit.Name], target, fit.Direction, token);
@@ -390,6 +391,8 @@ namespace Eidolon.Modeling
                 }
                 catch (InvalidDataException error)
                 {
+                    // The new places can make the part invalid. Return to the listed part for the corrected command.
+                    _parts[fit.Name] = listed;
                     misplacedNames.Add(fit.Name);
                     _fits.Remove(fit);
                     AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": " + error.Message);
