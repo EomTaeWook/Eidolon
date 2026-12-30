@@ -82,21 +82,7 @@ namespace Eidolon.Modeling
                 {
                     return null;
                 }
-                string recordedMaterialPath = Path.Combine(draftDirectory, "Model.mtl");
-                string recordedTexturePath = Path.Combine(draftDirectory, "Model.png");
-                bool hasTexture = HasContent(recordedTexturePath);
-                if (HasContent(recordedMaterialPath) == true)
-                {
-                    // The image is useless without the material file that names it, and a painted material is incomplete without its image.
-                    if (ModelingMaterialFile.GetState(recordedMaterialPath) == ModelingMaterialState.Usable)
-                    {
-                        materialPath = recordedMaterialPath;
-                        if (hasTexture == true)
-                        {
-                            texturePath = recordedTexturePath;
-                        }
-                    }
-                }
+                (materialPath, texturePath) = FindMaterial(draftDirectory);
             }
             return new ModelingResult(requestDirectory, projectPath, glbPath, triangleCount)
             {
@@ -315,6 +301,35 @@ namespace Eidolon.Modeling
                 references.Add(new ModelingReference(direction, imagePath));
             }
             return references;
+        }
+
+        private static (string MaterialPath, string TexturePath) FindMaterial(string draftDirectory)
+        {
+            string materialPath = Path.Combine(draftDirectory, "Model.mtl");
+            string texturePath = Path.Combine(draftDirectory, "Model.png");
+            try
+            {
+                bool hasTexture = HasContent(texturePath);
+                if (HasContent(materialPath) == false)
+                {
+                    return (string.Empty, string.Empty);
+                }
+                // The image is useless without the material file that names it, and a painted material is incomplete without its image.
+                if (ModelingMaterialFile.GetState(materialPath) != ModelingMaterialState.Usable)
+                {
+                    return (string.Empty, string.Empty);
+                }
+                if (hasTexture == false)
+                {
+                    return (materialPath, string.Empty);
+                }
+                return (materialPath, texturePath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The colors are optional. A linked or refused color file must not hide the finished model.
+                return (string.Empty, string.Empty);
+            }
         }
 
         private static bool HasContent(string path)

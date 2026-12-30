@@ -12,7 +12,8 @@ namespace Eidolon.Modeling
         private const int MaximumProblems = 24;
         private const int LatestVersion = 3;
         private static readonly string[] FinishFields = { "gloss", "metal", "marks" };
-        private static readonly string[] DetailFields = { "segments", "subdivide", "smooth" };
+        // The triangle budget and the fits write these fields while a plan is built.
+        private static readonly string[] BuildFields = { "segments", "subdivide", "smooth", "center", "sections" };
         private readonly Dictionary<string, JsonObject> _parts = new(StringComparer.Ordinal);
         // Fit commands stay here until a build succeeds.
         private readonly List<(string Name, string Target, Vector3 Direction)> _fits = new();
@@ -194,15 +195,18 @@ namespace Eidolon.Modeling
                 }
             }
             RecordFits(fits, removedNames);
-            CheckFits(failedNames, problems);
-            CheckFitLoops(problems);
             CheckSize(problems);
-            Dictionary<string, JsonObject> requestedDetails = CopyDetails();
+            // A fit that cannot run only leaves its detail unplaced, so the other fits are still checked. Any problem before this point leaves no complete scene to build.
+            bool canBuild = problems.Count == 0;
+            HashSet<string> misplacedNames = new(StringComparer.Ordinal);
+            CheckFits(failedNames, misplacedNames, problems);
+            CheckFitLoops(misplacedNames, problems);
+            Dictionary<string, JsonObject> listedFields = CopyBuildFields();
             try
             {
                 List<string> notes = new();
-                List<ModelingMesh> meshes = BuildMeshes(maximumTriangleCount, problems, notes, token);
-                FitDetails(meshes, problems, token);
+                List<ModelingMesh> meshes = BuildMeshes(canBuild, maximumTriangleCount, problems, notes, token);
+                FitDetails(meshes, misplacedNames, problems, token);
                 // Fitting writes longer coordinates into the parts, so the project can outgrow the limit only now.
                 CheckSize(problems);
                 ThrowProblems(problems);
@@ -212,8 +216,8 @@ namespace Eidolon.Modeling
             }
             catch (ModelingPlanException)
             {
-                // The budget wrote its reduced detail into the parts. The corrected plan needs a new budget for the requested detail.
-                RestoreDetails(requestedDetails);
+                // The budget and the fits wrote into the parts. The corrected plan needs a new budget for the requested detail and runs the recorded fits again.
+                RestoreBuildFields(listedFields);
                 throw;
             }
         }
@@ -221,15 +225,16 @@ namespace Eidolon.Modeling
         public ModelingAssembly Build(CancellationToken token)
         {
             List<string> notes = new();
-            List<ModelingMesh> meshes = BuildMeshes(0, new List<string>(), notes, token);
+            List<ModelingMesh> meshes = BuildMeshes(true, 0, new List<string>(), notes, token);
             return ModelingPainter.Paint(meshes, _parts, notes, token);
         }
 
-        private List<ModelingMesh> BuildMeshes(int maximumTriangleCount, List<string> problems, List<string> notes, CancellationToken token)
+        private List<ModelingMesh> BuildMeshes(bool canBuild, int maximumTriangleCount, List<string> problems, List<string> notes, CancellationToken token)
         {
             if (_parts.Count == 0)
             {
                 AddProblem(problems, "The modeling scene has no parts.");
+                canBuild = false;
             }
             // Count first. A scene far above the limit must not build every requested surface before the budget reduces it.
             Dictionary<string, long> triangleCounts = new(_parts.Count, StringComparer.Ordinal);
@@ -243,9 +248,13 @@ namespace Eidolon.Modeling
                 catch (Exception error) when (error is InvalidOperationException or InvalidDataException or FormatException or NullReferenceException)
                 {
                     AddProblem(problems, "Invalid modeling part " + name + ": " + error.Message);
+                    canBuild = false;
                 }
             }
-            ThrowProblems(problems);
+            if (canBuild == false)
+            {
+                throw new ModelingPlanException(problems);
+            }
             int limit = MaximumTriangles;
             if (maximumTriangleCount > 0)
             {
@@ -256,7 +265,8 @@ namespace Eidolon.Modeling
             {
                 if (maximumTriangleCount == 0)
                 {
-                    throw new ModelingPlanException(new[] { "The scene needs " + total + " triangles and exceeds the engine limit of " + limit + "." });
+                    AddProblem(problems, "The scene needs " + total + " triangles and exceeds the engine limit of " + limit + ".");
+                    throw new ModelingPlanException(problems);
                 }
                 try
                 {
@@ -264,7 +274,8 @@ namespace Eidolon.Modeling
                 }
                 catch (InvalidDataException error)
                 {
-                    throw new ModelingPlanException(new[] { error.Message });
+                    AddProblem(problems, error.Message);
+                    throw new ModelingPlanException(problems);
                 }
             }
             List<ModelingMesh> meshes = new(_parts.Count);
@@ -292,7 +303,7 @@ namespace Eidolon.Modeling
             _fits.AddRange(fits);
         }
 
-        private void CheckFits(HashSet<string> failedNames, List<string> problems)
+        private void CheckFits(HashSet<string> failedNames, HashSet<string> misplacedNames, List<string> problems)
         {
             // Report wrong names together with the other problems. A discarded command cannot block the repair.
             foreach ((string Name, string Target, Vector3 Direction) fit in _fits.ToList())
@@ -305,6 +316,7 @@ namespace Eidolon.Modeling
                     if (detail["shape"]?.ToString() is "box" or "skin" or "mesh")
                     {
                         _fits.Remove(fit);
+                        misplacedNames.Add(fit.Name);
                         AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": Surface fitting requires an ellipsoid or a loft.");
                         continue;
                     }
@@ -319,11 +331,12 @@ namespace Eidolon.Modeling
                     continue;
                 }
                 _fits.Remove(fit);
+                misplacedNames.Add(fit.Name);
                 AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": The part does not exist: " + missingName);
             }
         }
 
-        private void CheckFitLoops(List<string> problems)
+        private void CheckFitLoops(HashSet<string> misplacedNames, List<string> problems)
         {
             // Parts that rest on each other have no surface to start from. Leave out every fit that starts or ends outside a loop.
             List<(string Name, string Target, Vector3 Direction)> looped = new(_fits);
@@ -336,6 +349,7 @@ namespace Eidolon.Modeling
             foreach ((string Name, string Target, Vector3 Direction) fit in looped)
             {
                 _fits.Remove(fit);
+                misplacedNames.Add(fit.Name);
                 AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": These parts are fitted to each other in a loop. Place one of them directly or fit it to another part.");
             }
         }
@@ -354,44 +368,43 @@ namespace Eidolon.Modeling
             }
         }
 
-        private Dictionary<string, JsonObject> CopyDetails()
+        private Dictionary<string, JsonObject> CopyBuildFields()
         {
-            Dictionary<string, JsonObject> details = new(_parts.Count, StringComparer.Ordinal);
+            Dictionary<string, JsonObject> listedFields = new(_parts.Count, StringComparer.Ordinal);
             foreach ((string name, JsonObject part) in _parts)
             {
-                JsonObject detail = new();
-                foreach (string field in DetailFields)
+                JsonObject listed = new();
+                foreach (string field in BuildFields)
                 {
                     if (part[field] != null)
                     {
-                        detail[field] = part[field].DeepClone();
+                        listed[field] = part[field].DeepClone();
                     }
                 }
-                details.Add(name, detail);
+                listedFields.Add(name, listed);
             }
-            return details;
+            return listedFields;
         }
 
-        private void RestoreDetails(Dictionary<string, JsonObject> details)
+        private void RestoreBuildFields(Dictionary<string, JsonObject> listedFields)
         {
             foreach ((string name, JsonObject part) in _parts)
             {
-                foreach (string field in DetailFields)
+                foreach (string field in BuildFields)
                 {
-                    if (details[name][field] == null)
+                    if (listedFields[name][field] == null)
                     {
                         part.Remove(field);
                         continue;
                     }
-                    part[field] = details[name][field].DeepClone();
+                    part[field] = listedFields[name][field].DeepClone();
                 }
             }
         }
 
-        private void FitDetails(List<ModelingMesh> meshes, List<string> problems, CancellationToken token)
+        private void FitDetails(List<ModelingMesh> meshes, HashSet<string> misplacedNames, List<string> problems, CancellationToken token)
         {
             // Fit against the final tessellation. The budget records reduced detail in the parts.
-            HashSet<string> misplacedNames = new(StringComparer.Ordinal);
             foreach ((string Name, string Target, Vector3 Direction) fit in OrderFits())
             {
                 token.ThrowIfCancellationRequested();
@@ -403,7 +416,6 @@ namespace Eidolon.Modeling
                 }
                 int index = meshes.FindIndex(mesh => mesh.Name == fit.Name);
                 ModelingMesh target = meshes.Find(mesh => mesh.Name == fit.Target);
-                JsonObject listed = _parts[fit.Name].DeepClone().AsObject();
                 try
                 {
                     ModelingGeometry.FitSurface(_parts[fit.Name], target, fit.Direction, token);
@@ -411,8 +423,7 @@ namespace Eidolon.Modeling
                 }
                 catch (InvalidDataException error)
                 {
-                    // The new places can make the part invalid. Return to the listed part for the corrected command.
-                    _parts[fit.Name] = listed;
+                    // The new places can make the part invalid. The rejected plan returns every part to its listed place.
                     misplacedNames.Add(fit.Name);
                     _fits.Remove(fit);
                     AddProblem(problems, "Cannot fit " + fit.Name + " to " + fit.Target + ": " + error.Message);

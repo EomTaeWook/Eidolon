@@ -152,6 +152,8 @@ namespace Eidolon.Core.Infrastructure
                 await _downloader.DownloadAsync("https://releases.astral.sh/github/uv/releases/download/" + RuntimeLayout.UvVersion + "/uv-x86_64-pc-windows-msvc.zip",
                     uvZip, "ea1397797a0ca15f63516dd0f49c2dde9776db9be5861cab152ebe8ad199894d", progress, cancellationToken).ConfigureAwait(false);
                 string tools = Path.Combine(layout.Root, "Tools");
+                // An existing installer runs as it is. A link would start a program from outside the installation.
+                EnsurePromptConverterPath(layout.UvExecutable);
                 if (File.Exists(layout.UvExecutable) == false)
                 {
                     await ExtractToolsAsync(uvZip, tools, cancellationToken).ConfigureAwait(false);

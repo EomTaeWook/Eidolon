@@ -9,6 +9,7 @@ namespace Eidolon.Core.Infrastructure
     public class JobStore
     {
         private const int LegacyFiveViewsFrameCount = 5;
+        private static readonly string[] AssetFrameFields = { nameof(GenerationMetadata.AssetCollectionId), nameof(GenerationMetadata.AssetFrameNumber), nameof(GenerationMetadata.AssetFrameLabel) };
         private readonly AtomicJsonFile _json;
         private readonly RuntimeInstaller _runtimeInstaller;
         private readonly string _directory;
@@ -872,7 +873,8 @@ namespace Eidolon.Core.Infrastructure
             }
         }
 
-        // Connecting an image to its multi-view collection leaves the previous metadata in a backup. Any other file with that name belongs to the user.
+        // Connecting an image to its multi-view collection fills in three empty fields and leaves the previous metadata in a backup.
+        // A file that differs in any other way belongs to the user.
         private bool IsMetadataBackup(string imagePath, string backupPath)
         {
             if (File.Exists(backupPath) == false)
@@ -895,26 +897,48 @@ namespace Eidolon.Core.Infrastructure
                     return false;
                 }
                 GenerationMetadata previous = _json.Read<GenerationMetadata>(backupPath);
-                if (previous.Format != GenerationMetadata.DocumentFormat)
-                {
-                    return false;
-                }
-                if (previous.SourceJobId != current.SourceJobId)
-                {
-                    return false;
-                }
+                bool hasEmptyField = false;
                 if (previous.AssetCollectionId != current.AssetCollectionId)
                 {
-                    return true;
+                    if (string.IsNullOrEmpty(previous.AssetCollectionId) == false)
+                    {
+                        return false;
+                    }
+                    hasEmptyField = true;
                 }
                 if (previous.AssetFrameNumber != current.AssetFrameNumber)
                 {
-                    return true;
+                    if (previous.AssetFrameNumber != 0)
+                    {
+                        return false;
+                    }
+                    hasEmptyField = true;
                 }
-                return previous.AssetFrameLabel != current.AssetFrameLabel;
+                if (previous.AssetFrameLabel != current.AssetFrameLabel)
+                {
+                    if (string.IsNullOrEmpty(previous.AssetFrameLabel) == false)
+                    {
+                        return false;
+                    }
+                    hasEmptyField = true;
+                }
+                if (hasEmptyField == false)
+                {
+                    return false;
+                }
+                // Compare the whole documents so that fields unknown to this version count as well.
+                JsonObject currentDocument = _json.Read<JsonObject>(Path.ChangeExtension(imagePath, ".json"));
+                JsonObject previousDocument = _json.Read<JsonObject>(backupPath);
+                foreach (string field in AssetFrameFields)
+                {
+                    currentDocument.Remove(field);
+                    previousDocument.Remove(field);
+                }
+                return JsonNode.DeepEquals(currentDocument, previousDocument);
             }
-            catch (Exception error) when (error is StudioException or IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is StudioException or IOException or UnauthorizedAccessException or ArgumentException)
             {
+                // A repeated field name is reported as an ArgumentException. Eidolon never writes one.
                 return false;
             }
         }

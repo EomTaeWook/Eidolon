@@ -1350,7 +1350,8 @@ namespace Eidolon.App.ViewModels
                 }
                 if (await StartDirectionImageLoadAsync(imageItem, frame.ImagePath) == false)
                 {
-                    return;
+                    // One unreadable or replaced view must not keep the remaining views out.
+                    continue;
                 }
                 imageItem.IsFromCollection = true;
             }
