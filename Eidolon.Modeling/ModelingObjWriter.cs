@@ -109,7 +109,7 @@ namespace Eidolon.Modeling
             if (part.TextureCoordinates.Length > 0)
             {
                 materials.WriteLine("Kd 1 1 1");
-                materials.WriteLine("map_Kd " + textureName);
+                materials.WriteLine(ModelingMaterialFile.TextureCommand + textureName);
             }
             else
             {

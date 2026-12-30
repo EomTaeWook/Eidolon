@@ -136,19 +136,17 @@ namespace Eidolon.Modeling
             Vector3 shaded = color * (0.55f + 0.45f * wrapped * MathF.Sqrt(wrapped));
             // The default finish stays matte so that colors remain comparable with the references.
             float strength = MathF.Max(0, gloss - ModelingMesh.DefaultGloss) / (1 - ModelingMesh.DefaultGloss);
-            if (strength <= 0)
-            {
-                return shaded;
-            }
             // The 3D view of the app shades with the same formula.
             float exponent = 8 * MathF.Pow(16, strength);
             float amount = 0.6f * strength * MathF.Pow(Math.Clamp(highlight, 0, 1), exponent);
             Vector3 reflected = Vector3.One;
             if (isMetal == true)
             {
+                // Metal without gloss still reflects its own color broadly.
+                float metalStrength = 0.4f + 0.6f * strength;
                 reflected = Vector3.Lerp(color, Vector3.One, 0.5f);
-                shaded *= 1 - 0.25f * strength;
-                amount = MathF.Min(1, amount * 1.5f + 0.4f * strength * MathF.Pow(Math.Clamp(highlight, 0, 1), 4));
+                shaded *= 1 - 0.25f * metalStrength;
+                amount = MathF.Min(1, amount * 1.5f + 0.4f * metalStrength * MathF.Pow(Math.Clamp(highlight, 0, 1), 4));
             }
             return Vector3.Clamp(Vector3.Lerp(shaded, reflected, amount), Vector3.Zero, Vector3.One);
         }

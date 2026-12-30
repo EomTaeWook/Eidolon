@@ -5,47 +5,62 @@ namespace Eidolon.Modeling
 {
     internal static class ModelingBudget
     {
-        public static void Reduce(IReadOnlyList<JsonObject> parts, IReadOnlyList<ModelingMesh> meshes, int limit, List<string> notes, CancellationToken token)
+        // Mirrored copies of explicit faces differ only by the rounding of their sums.
+        private const float SameError = 0.01f;
+
+        public static void Reduce(IReadOnlyDictionary<string, JsonObject> parts, IReadOnlyDictionary<string, long> triangleCounts, int limit, List<string> notes, CancellationToken token)
         {
             // Start every part at its coarsest shape. Spend the remaining triangles where the surface is farthest from the requested one.
-            List<List<ModelingDetailStep>> steps = new(parts.Count);
-            int[] selected = new int[parts.Count];
-            bool[] finished = new bool[parts.Count];
-            long total = 0;
-            for (int index = 0; index < parts.Count; index++)
+            // Parts with the same steps advance together. Otherwise one of two mirrored parts could stay coarser.
+            List<List<ModelingDetailStep>> steps = new();
+            List<List<string>> groups = new();
+            foreach ((string name, JsonObject part) in parts)
             {
                 token.ThrowIfCancellationRequested();
-                List<ModelingDetailStep> partSteps = FindSteps(parts[index], meshes[index]);
-                steps.Add(partSteps);
-                total += partSteps[0].TriangleCount;
+                List<ModelingDetailStep> partSteps = FindSteps(part, triangleCounts[name], limit);
+                int group = steps.FindIndex(known => HaveSameDetail(known, partSteps));
+                if (group < 0)
+                {
+                    group = groups.Count;
+                    steps.Add(partSteps);
+                    groups.Add(new List<string>());
+                }
+                groups[group].Add(name);
+            }
+            long total = 0;
+            for (int group = 0; group < groups.Count; group++)
+            {
+                total += steps[group][0].TriangleCount * groups[group].Count;
             }
             if (total > limit)
             {
-                IEnumerable<string> largest = Enumerable.Range(0, parts.Count).OrderByDescending(index => steps[index][0].TriangleCount).Take(8).Select(index => meshes[index].Name + " " + steps[index][0].TriangleCount);
+                IEnumerable<string> largest = Enumerable.Range(0, groups.Count).OrderByDescending(group => steps[group][0].TriangleCount).SelectMany(group => groups[group].Select(name => name + " " + steps[group][0].TriangleCount)).Take(8);
                 throw new InvalidDataException("The parts cannot fit the requested triangle limit. They need at least " + total + " of " + limit + " triangles. Reduce explicit mesh faces and skin points or use fewer parts. Largest parts: " + string.Join(", ", largest) + ".");
             }
+            int[] selected = new int[groups.Count];
+            bool[] finished = new bool[groups.Count];
             while (true)
             {
                 int coarsest = -1;
-                for (int index = 0; index < parts.Count; index++)
+                for (int group = 0; group < groups.Count; group++)
                 {
-                    if (finished[index] == true)
+                    if (finished[group] == true)
                     {
                         continue;
                     }
-                    if (selected[index] == steps[index].Count - 1)
+                    if (selected[group] == steps[group].Count - 1)
                     {
-                        finished[index] = true;
+                        finished[group] = true;
                         continue;
                     }
                     if (coarsest < 0)
                     {
-                        coarsest = index;
+                        coarsest = group;
                         continue;
                     }
-                    if (steps[index][selected[index]].Error > steps[coarsest][selected[coarsest]].Error)
+                    if (steps[group][selected[group]].Error > steps[coarsest][selected[coarsest]].Error)
                     {
-                        coarsest = index;
+                        coarsest = group;
                     }
                 }
                 if (coarsest < 0)
@@ -53,7 +68,8 @@ namespace Eidolon.Modeling
                     break;
                 }
                 int current = selected[coarsest];
-                long nextTotal = total - steps[coarsest][current].TriangleCount + steps[coarsest][current + 1].TriangleCount;
+                long added = steps[coarsest][current + 1].TriangleCount - steps[coarsest][current].TriangleCount;
+                long nextTotal = total + added * groups[coarsest].Count;
                 if (nextTotal > limit)
                 {
                     finished[coarsest] = true;
@@ -62,13 +78,44 @@ namespace Eidolon.Modeling
                 total = nextTotal;
                 selected[coarsest]++;
             }
-            for (int index = 0; index < parts.Count; index++)
+            for (int group = 0; group < groups.Count; group++)
             {
-                RecordStep(parts[index], meshes[index].Name, steps[index][selected[index]], notes);
+                foreach (string name in groups[group])
+                {
+                    RecordStep(parts[name], name, steps[group][selected[group]], notes);
+                }
             }
         }
 
-        private static List<ModelingDetailStep> FindSteps(JsonObject part, ModelingMesh mesh)
+        private static bool HaveSameDetail(List<ModelingDetailStep> first, List<ModelingDetailStep> second)
+        {
+            if (first.Count != second.Count)
+            {
+                return false;
+            }
+            for (int step = 0; step < first.Count; step++)
+            {
+                if (first[step].TriangleCount != second[step].TriangleCount)
+                {
+                    return false;
+                }
+                if (first[step].Segments != second[step].Segments)
+                {
+                    return false;
+                }
+                if (first[step].Level != second[step].Level)
+                {
+                    return false;
+                }
+                if (MathF.Abs(first[step].Error - second[step].Error) > MathF.Max(first[step].Error, second[step].Error) * SameError)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static List<ModelingDetailStep> FindSteps(JsonObject part, long triangleCount, int limit)
         {
             List<ModelingDetailStep> steps = new();
             int level = ModelingGeometry.ReadSubdivision(part);
@@ -100,22 +147,33 @@ namespace Eidolon.Modeling
             }
             if (level == 0)
             {
-                steps.Add(new ModelingDetailStep(0, 0, mesh.Indices.Length / 3, 0));
+                steps.Add(new ModelingDetailStep(0, 0, triangleCount, 0));
                 return steps;
             }
-            (Vector3[] vertices, int[] indices, int[] faces) = ModelingGeometry.CreateShape(part);
-            float[] errors = ModelingSubdivision.MeasureErrors(vertices, faces, level);
-            steps.Add(new ModelingDetailStep(0, 0, indices.Length / 3, errors[0]));
-            long triangleCount = faces.Count(corner => corner >= 0) * 2L;
-            for (int step = 1; step <= level; step++)
+            (Vector3[] vertices, int[] indices, int[] faces) = ModelingGeometry.CreateShape(ModelingGeometry.FindOriginalSide(part));
+            while (level > 0)
             {
+                // A level that exceeds the limit on its own can never be chosen. Refining it only to measure it would waste memory.
+                if (ModelingSubdivision.CountTriangles(vertices, faces, level) <= limit)
+                {
+                    break;
+                }
+                level--;
+            }
+            float[] errors = ModelingSubdivision.MeasureErrors(vertices, faces, level);
+            for (int step = 0; step <= level; step++)
+            {
+                long stepCount = indices.Length / 3;
+                if (step > 0)
+                {
+                    stepCount = ModelingSubdivision.CountTriangles(vertices, faces, step);
+                }
                 float error = 0;
                 if (step < level)
                 {
                     error = errors[step];
                 }
-                steps.Add(new ModelingDetailStep(0, step, triangleCount, error));
-                triangleCount *= 4;
+                steps.Add(new ModelingDetailStep(0, step, stepCount, error));
             }
             return steps;
         }

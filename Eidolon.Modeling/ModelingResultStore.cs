@@ -83,14 +83,19 @@ namespace Eidolon.Modeling
                     return null;
                 }
                 string recordedMaterialPath = Path.Combine(draftDirectory, "Model.mtl");
+                string recordedTexturePath = Path.Combine(draftDirectory, "Model.png");
+                bool hasTexture = HasContent(recordedTexturePath);
                 if (HasContent(recordedMaterialPath) == true)
                 {
-                    materialPath = recordedMaterialPath;
-                }
-                string recordedTexturePath = Path.Combine(draftDirectory, "Model.png");
-                if (HasContent(recordedTexturePath) == true)
-                {
-                    texturePath = recordedTexturePath;
+                    // The image is useless without the material file that names it, and a painted material is incomplete without its image.
+                    if (ModelingMaterialFile.IsUsable(recordedMaterialPath) == true)
+                    {
+                        materialPath = recordedMaterialPath;
+                        if (hasTexture == true)
+                        {
+                            texturePath = recordedTexturePath;
+                        }
+                    }
                 }
             }
             string[] renderPaths = ModelingService.RenderFileNames.Select(fileName => Path.Combine(draftDirectory, fileName)).ToArray();

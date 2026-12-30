@@ -10,12 +10,41 @@ namespace Eidolon.Modeling
 
         public static ModelingMesh Build(string name, JsonObject part)
         {
+            return Build(name, part, ReadSubdivision(part));
+        }
+
+        // Checks the part on its listed faces. The refined surface is only counted because it can be many times larger.
+        public static long CountTriangles(string name, JsonObject part)
+        {
+            int level = ReadSubdivision(part);
+            ModelingMesh listed = Build(name, part, 0);
+            if (level == 0)
+            {
+                return listed.Indices.Length / 3;
+            }
+            (Vector3[] vertices, _, int[] faces) = CreateShape(FindOriginalSide(part));
+            if (part["shape"].GetValue<string>() == "mesh")
+            {
+                EnsureFaceAreas(vertices, faces);
+            }
+            return ModelingSubdivision.CountTriangles(vertices, faces, level);
+        }
+
+        public static JsonObject FindOriginalSide(JsonObject part)
+        {
             bool mirrored = part["mirrored"]?.GetValue<bool>() ?? false;
             if (mirrored == true)
             {
                 // Build the original side and reflect its vertices. Reflected coordinates alone would start each ring at another angle.
-                part = ReflectCoordinates(part);
+                return ReflectCoordinates(part);
             }
+            return part;
+        }
+
+        private static ModelingMesh Build(string name, JsonObject part, int level)
+        {
+            bool mirrored = part["mirrored"]?.GetValue<bool>() ?? false;
+            part = FindOriginalSide(part);
             Vector3 center = ReadVector(part["center"], Vector3.Zero);
             Matrix4x4 transform = ReadRotation(part);
             Vector3 color = new(0.65f);
@@ -31,7 +60,6 @@ namespace Eidolon.Modeling
             (Vector3[] Vertices, int[] Indices, int[] Faces) geometry = CreateShape(part);
             string shape = part["shape"].GetValue<string>();
             bool smooth = IsSmooth(part);
-            int level = ReadSubdivision(part);
             if (level > 0)
             {
                 (Vector3[] refinedVertices, int[] refinedFaces) = ModelingSubdivision.Refine(geometry.Vertices, geometry.Faces, level);
@@ -238,7 +266,7 @@ namespace Eidolon.Modeling
             return 2 * segments * part["sections"].AsArray().Count;
         }
 
-        public static int[] SplitFaces(Vector3[] vertices, int[] faces)
+        private static int[] SplitFaces(Vector3[] vertices, int[] faces)
         {
             List<int> indices = new(faces.Length / 2 * 3);
             for (int face = 0; face < faces.Length; face += 4)
@@ -385,20 +413,17 @@ namespace Eidolon.Modeling
         public static void FitSurface(JsonObject part, ModelingMesh target, Vector3 towardCamera, CancellationToken token)
         {
             Vector3 center = ReadVector(part["center"], Vector3.Zero);
-            string shape = part["shape"].GetValue<string>();
-            if (shape == "ellipsoid")
+            if (part["shape"].GetValue<string>() == "ellipsoid")
             {
                 Vector3 fitted = ProjectToSurface(center, target, towardCamera, token);
                 part["center"] = new JsonArray(fitted.X, fitted.Y, fitted.Z);
                 return;
             }
-            if (shape != "loft")
-            {
-                throw new InvalidDataException("Surface fitting requires an ellipsoid or a loft.");
-            }
             Matrix4x4 rotation = ReadRotation(part);
             Matrix4x4 inverseRotation = Matrix4x4.Transpose(rotation);
-            foreach (JsonNode node in part["sections"].AsArray())
+            // Change the copy so that a section outside the target leaves the whole part as it was.
+            JsonArray sections = part["sections"].DeepClone().AsArray();
+            foreach (JsonNode node in sections)
             {
                 JsonArray section = RequireArray(node, 5);
                 Vector3 local = new(ReadCoordinate(section[0]), ReadCoordinate(section[1]), ReadCoordinate(section[2]));
@@ -409,6 +434,7 @@ namespace Eidolon.Modeling
                 section[1] = position.Y;
                 section[2] = position.Z;
             }
+            part["sections"] = sections;
         }
 
         private static Vector3 ProjectToSurface(Vector3 point, ModelingMesh target, Vector3 towardCamera, CancellationToken token)
@@ -927,6 +953,30 @@ namespace Eidolon.Modeling
             if (isCrossed == true)
             {
                 throw new InvalidDataException(faceName + " crosses itself. List its corners in order around the outline.");
+            }
+        }
+
+        private static void EnsureFaceAreas(Vector3[] vertices, int[] faces)
+        {
+            // Refinement spreads the points of a flat face, so the face would no longer be recognizable afterwards.
+            const float smallestRatio = 0.000001f;
+            for (int face = 0; face < faces.Length; face += 4)
+            {
+                Vector3 first = vertices[faces[face]];
+                Vector3 second = vertices[faces[face + 1]] - first;
+                Vector3 third = vertices[faces[face + 2]] - first;
+                float area = Vector3.Cross(second, third).Length();
+                float size = MathF.Max(second.LengthSquared(), third.LengthSquared());
+                if (faces[face + 3] >= 0)
+                {
+                    Vector3 fourth = vertices[faces[face + 3]] - first;
+                    area = MathF.Max(area, MathF.Max(Vector3.Cross(third, fourth).Length(), Vector3.Cross(second, fourth).Length()));
+                    size = MathF.Max(size, fourth.LengthSquared());
+                }
+                if (area <= size * smallestRatio)
+                {
+                    throw new InvalidDataException("Mesh face " + (face / 4).ToString(CultureInfo.InvariantCulture) + " has no area.");
+                }
             }
         }
 

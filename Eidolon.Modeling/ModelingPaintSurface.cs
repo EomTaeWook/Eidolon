@@ -14,7 +14,7 @@ namespace Eidolon.Modeling
         private const float SeamFacing = 0.05f;
         private readonly Vector3[] _points;
         private readonly Vector3[] _normals;
-        private readonly Vector3[] _faceNormals;
+        private readonly Vector3[] _patchNormals;
         private readonly List<ModelingMark> _marks;
         private readonly bool[] _touched;
         private readonly float[][] _depths = new float[ModelingProjection.SideCount][];
@@ -28,15 +28,9 @@ namespace Eidolon.Modeling
             _touched = new bool[_marks.Count];
             _points = ModelingGeometry.FindLocalPoints(part, mesh.Vertices);
             _normals = ModelingGeometry.FindLocalDirections(part, mesh.Normals);
-            Indices = mesh.Indices;
-            FaceTriangles = MatchTriangles(Indices);
-            if (FaceTriangles == null)
-            {
-                // Some caps list other triangles than their faces. Split the faces so both share texture coordinates.
-                Indices = ModelingGeometry.SplitFaces(mesh.Vertices, mesh.Faces);
-                FaceTriangles = MatchTriangles(Indices);
-            }
-            _faceNormals = FindFaceNormals();
+            Places = ModelingPatches.FindPlaces(mesh.Vertices);
+            Patches = new ModelingPatches(mesh, Places);
+            _patchNormals = FindPatchNormals();
             Vector3 minimum = new(float.PositiveInfinity);
             Vector3 maximum = new(float.NegativeInfinity);
             foreach (Vector3 point in _points)
@@ -55,23 +49,15 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public int[] Indices
+        // The first vertex at the position of each vertex.
+        public int[] Places
         {
             get;
         }
 
-        // Two entries per face. Each is the first position of a triangle in Indices or -1.
-        public int[] FaceTriangles
+        public ModelingPatches Patches
         {
             get;
-        }
-
-        public int FaceCount
-        {
-            get
-            {
-                return Mesh.Faces.Length / 4;
-            }
         }
 
         public Vector3 Minimum
@@ -89,9 +75,9 @@ namespace Eidolon.Modeling
             return _points[vertex];
         }
 
-        public Vector3 GetFaceNormal(int face)
+        public Vector3 GetNormal(int patch)
         {
-            return _faceNormals[face];
+            return _patchNormals[patch];
         }
 
         public IEnumerable<string> FindUntouchedMarks()
@@ -105,7 +91,7 @@ namespace Eidolon.Modeling
             }
         }
 
-        public bool MayHaveMark(int face)
+        public bool MayHaveMark(int patch)
         {
             foreach (ModelingMark mark in _marks)
             {
@@ -118,20 +104,19 @@ namespace Eidolon.Modeling
                 {
                     Vector2 minimum = new(float.PositiveInfinity);
                     Vector2 maximum = new(float.NegativeInfinity);
-                    float facing = ModelingProjection.Project(side, _faceNormals[face]).Z;
-                    for (int corner = 0; corner < 4; corner++)
+                    float facing = ModelingProjection.Project(side, _patchNormals[patch]).Z;
+                    foreach (int triangle in Patches.GetTriangles(patch))
                     {
-                        int vertex = Mesh.Faces[face * 4 + corner];
-                        if (vertex < 0)
+                        for (int corner = 0; corner < 3; corner++)
                         {
-                            continue;
-                        }
-                        Vector3 point = ModelingProjection.Project(side, _points[vertex]);
-                        minimum = Vector2.Min(minimum, new Vector2(point.X, point.Y));
-                        maximum = Vector2.Max(maximum, new Vector2(point.X, point.Y));
-                        if (_normals.Length > 0)
-                        {
-                            facing = MathF.Max(facing, ModelingProjection.Project(side, _normals[vertex]).Z);
+                            int vertex = Mesh.Indices[triangle * 3 + corner];
+                            Vector3 point = ModelingProjection.Project(side, _points[vertex]);
+                            minimum = Vector2.Min(minimum, new Vector2(point.X, point.Y));
+                            maximum = Vector2.Max(maximum, new Vector2(point.X, point.Y));
+                            if (_normals.Length > 0)
+                            {
+                                facing = MathF.Max(facing, ModelingProjection.Project(side, _normals[vertex]).Z);
+                            }
                         }
                     }
                     if (facing <= weakest)
@@ -148,13 +133,13 @@ namespace Eidolon.Modeling
             return false;
         }
 
-        public Vector3 FindColor(int face, int triangle, Vector3 weights, float texelSize)
+        public Vector3 FindColor(int patch, int triangle, Vector3 weights, float texelSize)
         {
-            int first = Indices[triangle];
-            int second = Indices[triangle + 1];
-            int third = Indices[triangle + 2];
+            int first = Mesh.Indices[triangle * 3];
+            int second = Mesh.Indices[triangle * 3 + 1];
+            int third = Mesh.Indices[triangle * 3 + 2];
             Vector3 position = _points[first] * weights.X + _points[second] * weights.Y + _points[third] * weights.Z;
-            Vector3 normal = _faceNormals[face];
+            Vector3 normal = _patchNormals[patch];
             if (_normals.Length > 0)
             {
                 Vector3 blended = _normals[first] * weights.X + _normals[second] * weights.Y + _normals[third] * weights.Z;
@@ -277,11 +262,11 @@ namespace Eidolon.Modeling
             Array.Fill(depths, float.NegativeInfinity);
             Vector3 origin = ModelingProjection.Project(side, Minimum);
             _origins[(int)side] = new Vector2(origin.X, origin.Y);
-            for (int triangle = 0; triangle < Indices.Length; triangle += 3)
+            for (int triangle = 0; triangle < Mesh.Indices.Length; triangle += 3)
             {
-                Vector3 first = FindCell(side, Indices[triangle], origin);
-                Vector3 second = FindCell(side, Indices[triangle + 1], origin);
-                Vector3 third = FindCell(side, Indices[triangle + 2], origin);
+                Vector3 first = FindCell(side, Mesh.Indices[triangle], origin);
+                Vector3 second = FindCell(side, Mesh.Indices[triangle + 1], origin);
+                Vector3 third = FindCell(side, Mesh.Indices[triangle + 2], origin);
                 Vector3 minimum = Vector3.Min(first, Vector3.Min(second, third));
                 Vector3 maximum = Vector3.Max(first, Vector3.Max(second, third));
                 for (int row = (int)minimum.Y; row <= (int)maximum.Y; row++)
@@ -308,30 +293,23 @@ namespace Eidolon.Modeling
             return new Vector3((point.X - origin.X) / _cellSize + 1, (point.Y - origin.Y) / _cellSize + 1, point.Z);
         }
 
-        private Vector3[] FindFaceNormals()
+        private Vector3[] FindPatchNormals()
         {
             // Explicit faces may all point inward. The enclosed volume tells which side is outside.
             double volume = 0;
             Vector3 origin = _points[0];
-            for (int index = 0; index < Indices.Length; index += 3)
+            for (int index = 0; index < Mesh.Indices.Length; index += 3)
             {
-                volume += Vector3.Dot(_points[Indices[index]] - origin, Vector3.Cross(_points[Indices[index + 1]] - origin, _points[Indices[index + 2]] - origin));
+                volume += Vector3.Dot(_points[Mesh.Indices[index]] - origin, Vector3.Cross(_points[Mesh.Indices[index + 1]] - origin, _points[Mesh.Indices[index + 2]] - origin));
             }
-            Vector3[] normals = new Vector3[FaceCount];
-            for (int face = 0; face < normals.Length; face++)
+            Vector3[] normals = new Vector3[Patches.Count];
+            for (int patch = 0; patch < normals.Length; patch++)
             {
-                Vector3 first = _points[Mesh.Faces[face * 4]];
-                Vector3 second = _points[Mesh.Faces[face * 4 + 1]];
-                Vector3 third = _points[Mesh.Faces[face * 4 + 2]];
-                Vector3 last = second;
-                if (Mesh.Faces[face * 4 + 3] >= 0)
+                Vector3 normal = Vector3.Zero;
+                foreach (int triangle in Patches.GetTriangles(patch))
                 {
-                    last = _points[Mesh.Faces[face * 4 + 3]];
-                }
-                Vector3 normal = Vector3.Cross(third - first, last - second);
-                if (last == second)
-                {
-                    normal = Vector3.Cross(second - first, third - first);
+                    Vector3 first = _points[Mesh.Indices[triangle * 3]];
+                    normal += Vector3.Cross(_points[Mesh.Indices[triangle * 3 + 1]] - first, _points[Mesh.Indices[triangle * 3 + 2]] - first);
                 }
                 if (volume < 0)
                 {
@@ -341,7 +319,7 @@ namespace Eidolon.Modeling
                 {
                     normal = Vector3.Normalize(normal);
                 }
-                normals[face] = normal;
+                normals[patch] = normal;
             }
             if (volume < 0)
             {
@@ -351,80 +329,6 @@ namespace Eidolon.Modeling
                 }
             }
             return normals;
-        }
-
-        private int[] MatchTriangles(int[] indices)
-        {
-            int[] places = FindPlaces(_points);
-            Dictionary<(int, int, int), int> faces = new(FaceCount * 4);
-            for (int face = 0; face < FaceCount; face++)
-            {
-                int first = places[Mesh.Faces[face * 4]];
-                int second = places[Mesh.Faces[face * 4 + 1]];
-                int third = places[Mesh.Faces[face * 4 + 2]];
-                faces.TryAdd(SortCorners(first, second, third), face);
-                if (Mesh.Faces[face * 4 + 3] < 0)
-                {
-                    continue;
-                }
-                int fourth = places[Mesh.Faces[face * 4 + 3]];
-                faces.TryAdd(SortCorners(first, second, fourth), face);
-                faces.TryAdd(SortCorners(first, third, fourth), face);
-                faces.TryAdd(SortCorners(second, third, fourth), face);
-            }
-            int[] triangles = new int[FaceCount * 2];
-            Array.Fill(triangles, -1);
-            for (int triangle = 0; triangle < indices.Length; triangle += 3)
-            {
-                if (faces.TryGetValue(SortCorners(places[indices[triangle]], places[indices[triangle + 1]], places[indices[triangle + 2]]), out int face) == false)
-                {
-                    return null;
-                }
-                if (triangles[face * 2] < 0)
-                {
-                    triangles[face * 2] = triangle;
-                    continue;
-                }
-                if (triangles[face * 2 + 1] >= 0)
-                {
-                    return null;
-                }
-                triangles[face * 2 + 1] = triangle;
-            }
-            return triangles;
-        }
-
-        public static int[] FindPlaces(Vector3[] points)
-        {
-            Dictionary<Vector3, int> numbers = new(points.Length);
-            int[] places = new int[points.Length];
-            for (int index = 0; index < points.Length; index++)
-            {
-                if (numbers.TryGetValue(points[index], out int place) == false)
-                {
-                    place = index;
-                    numbers.Add(points[index], index);
-                }
-                places[index] = place;
-            }
-            return places;
-        }
-
-        private static (int, int, int) SortCorners(int first, int second, int third)
-        {
-            if (first > second)
-            {
-                (first, second) = (second, first);
-            }
-            if (second > third)
-            {
-                (second, third) = (third, second);
-            }
-            if (first > second)
-            {
-                (first, second) = (second, first);
-            }
-            return (first, second, third);
         }
     }
 }

@@ -13,6 +13,13 @@ namespace Eidolon.Modeling
             return Split(cage, cageFaces, level);
         }
 
+        public static long CountTriangles(Vector3[] vertices, int[] faces, int level)
+        {
+            // The first step makes one four-corner face from each corner. Every further step makes four from each face.
+            long faceCount = Weld(vertices, faces).Faces.Count(corner => corner >= 0);
+            return faceCount * 2 << (level - 1) * 2;
+        }
+
         public static float[] MeasureErrors(Vector3[] vertices, int[] faces, int level)
         {
             // Each entry is the average gap that remains when refinement stops at that level.
@@ -140,7 +147,7 @@ namespace Eidolon.Modeling
             int faceCount = faces.Length / 4;
             Vector3[] faceCenters = new Vector3[faceCount];
             int[] cornerEdges = new int[faces.Length];
-            Dictionary<long, int> edgeNumbers = new(faces.Length);
+            Dictionary<(int, int), int> edgeNumbers = new(faces.Length);
             List<int> edgeStarts = new(faces.Length);
             List<int> edgeEnds = new(faces.Length);
             List<int> edgeFaceCounts = new(faces.Length);
@@ -165,7 +172,7 @@ namespace Eidolon.Modeling
                     int end = faces[face * 4 + (corner + 1) % count];
                     vertexFaceCounts[start]++;
                     vertexFaceSums[start] += center;
-                    long key = ((long)Math.Min(start, end) << 32) | (uint)Math.Max(start, end);
+                    (int, int) key = (Math.Min(start, end), Math.Max(start, end));
                     if (edgeNumbers.TryGetValue(key, out int edge) == false)
                     {
                         edge = edgeStarts.Count;

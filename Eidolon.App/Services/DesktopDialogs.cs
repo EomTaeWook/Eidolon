@@ -7,13 +7,13 @@ using Dignus.DependencyInjection.Attributes;
 using Dignus.Log;
 using Eidolon.Core.Application;
 using Eidolon.Core.Domain;
+using Eidolon.Modeling;
 
 namespace Eidolon.App.Services
 {
     [Injectable(Dignus.DependencyInjection.LifeScope.Singleton)]
     public class DesktopDialogs
     {
-        private const string TextureCommand = "map_Kd ";
         private readonly IClassicDesktopStyleApplicationLifetime _desktop;
         private readonly StringHelper _strings;
 
@@ -217,7 +217,7 @@ namespace Eidolon.App.Services
             string missingMaterialMessageKey = string.Empty;
             string materialFileName = string.Empty;
             string sourceMaterialPath = Path.ChangeExtension(sourcePath, ".mtl");
-            if (HasMaterial(sourceMaterialPath) == false)
+            if (ModelingMaterialFile.IsUsable(sourceMaterialPath) == false)
             {
                 missingMaterialMessageKey = "EidolonText871";
             }
@@ -245,38 +245,6 @@ namespace Eidolon.App.Services
             }
         }
 
-        private static bool HasMaterial(string materialPath)
-        {
-            FileInfo material = new FileInfo(materialPath);
-            if (material.Exists == false)
-            {
-                return false;
-            }
-            if (material.Length == 0)
-            {
-                return false;
-            }
-            try
-            {
-                if (File.ReadLines(materialPath).Any(IsTextureCommand) == false)
-                {
-                    return true;
-                }
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // The file is there but cannot be read now. The copy reports that failure.
-                LogHelper.Error(error);
-                return true;
-            }
-            // Painted parts read their colors from an image next to the material file.
-            return File.Exists(Path.ChangeExtension(materialPath, ".png"));
-        }
-
-        private static bool IsTextureCommand(string line)
-        {
-            return line.StartsWith(TextureCommand, StringComparison.Ordinal);
-        }
 
         private static bool TryCopyMaterial(string sourceMaterialPath, string targetMaterialPath, string targetTexturePath)
         {
@@ -284,7 +252,7 @@ namespace Eidolon.App.Services
             try
             {
                 string[] lines = File.ReadAllLines(sourceMaterialPath);
-                if (lines.Any(IsTextureCommand) == true)
+                if (lines.Any(ModelingMaterialFile.IsTextureCommand) == true)
                 {
                     File.Copy(Path.ChangeExtension(sourceMaterialPath, ".png"), targetTexturePath);
                     hasCopiedTexture = true;
@@ -294,9 +262,9 @@ namespace Eidolon.App.Services
                 writer.NewLine = "\n";
                 foreach (string line in lines)
                 {
-                    if (IsTextureCommand(line) == true)
+                    if (ModelingMaterialFile.IsTextureCommand(line) == true)
                     {
-                        writer.WriteLine(TextureCommand + Path.GetFileName(targetTexturePath));
+                        writer.WriteLine(ModelingMaterialFile.TextureCommand + Path.GetFileName(targetTexturePath));
                         continue;
                     }
                     writer.WriteLine(line);

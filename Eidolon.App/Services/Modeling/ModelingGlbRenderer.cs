@@ -319,11 +319,19 @@ namespace Eidolon.App.Services.Modeling
                 {fragmentInput} vec2 surfaceCoordinate;
                 """ + "\n" + """
                 uniform sampler2D surfaceTexture;
+                vec3 toLinear(vec3 color)
+                {
+                    return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), color));
+                }
+                vec3 toDisplay(vec3 color)
+                {
+                    return mix(color * 12.92, 1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), color));
+                }
                 void main()
                 {
                     vec3 marks =
                 """ + " " + readTexture + "(surfaceTexture, surfaceCoordinate).rgb;" + "\n" + """
-                    vec3 surfaceColor = baseColor * mix(vec3(1.0), pow(marks, vec3(2.2)), step(0.5, surfaceFinish.z));
+                    vec3 surfaceColor = baseColor * mix(vec3(1.0), toLinear(marks), step(0.5, surfaceFinish.z));
                     vec3 facingNormal = normalize(viewNormal + vec3(0.0, 0.0, 0.0001));
                     if (!gl_FrontFacing)
                     {
@@ -332,14 +340,15 @@ namespace Eidolon.App.Services.Modeling
                     vec3 light = normalize(vec3(0.4, 0.65, 1.0));
                     float wrapped = clamp(dot(facingNormal, light) * 0.5 + 0.5, 0.0, 1.0);
                     float shade = 0.3 + 0.7 * wrapped * sqrt(wrapped);
-                    vec3 litColor = pow(clamp(surfaceColor * shade, 0.0, 1.0), vec3(1.0 / 2.2));
+                    vec3 litColor = toDisplay(clamp(surfaceColor * shade, 0.0, 1.0));
                     float strength = clamp((surfaceFinish.x - 0.25) / 0.75, 0.0, 1.0);
                     float highlight = max(dot(facingNormal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0001);
                     float amount = 0.6 * strength * pow(highlight, 8.0 * pow(16.0, strength));
                     float metal = surfaceFinish.y;
-                    amount = mix(amount, min(1.0, amount * 1.5 + 0.4 * strength * pow(highlight, 4.0)), metal);
-                    vec3 reflected = mix(vec3(1.0), mix(pow(surfaceColor, vec3(1.0 / 2.2)), vec3(1.0), 0.5), metal);
-                    litColor = mix(litColor * (1.0 - 0.25 * strength * metal), reflected, amount);
+                    float metalStrength = 0.4 + 0.6 * strength;
+                    amount = mix(amount, min(1.0, amount * 1.5 + 0.4 * metalStrength * pow(highlight, 4.0)), metal);
+                    vec3 reflected = mix(vec3(1.0), mix(toDisplay(surfaceColor), vec3(1.0), 0.5), metal);
+                    litColor = mix(litColor * (1.0 - 0.25 * metalStrength * metal), reflected, amount);
                 """ + "\n    " + colorOutput + " = vec4(litColor, 1.0);\n}\n";
             int vertexShader = 0;
             int fragmentShader = 0;

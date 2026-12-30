@@ -397,7 +397,7 @@ App의 `Mcp/McpService.cs`는 `CreateTools()`에서 도구 정의와 private 처
 
 아스트라의 [렌더 검토와 수정](Modeling.md#렌더-검토와-수정)이 중단되어 마지막 채택본을 저장한 경우 완료 응답에 `review_incomplete`가 `true`로 추가된다. 이 경우에도 완료 응답의 경로에서 결과를 열 수 있다.
 
-인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없으면 `material_path`를 넣지 않는다. 무늬를 칠한 부품이 있으면 `texture_path`에 PNG 경로를 넣으며, 이 파일은 OBJ·MTL과 함께 옮겨야 한다. GLB는 같은 그림을 안에 담고 있다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
+인자는 `request_id` GUID 하나뿐이다. 하이픈 있는 GUID도 관리 폴더 이름인 32자리 형식으로 정규화하며 임의 경로는 받지 않는다. 결과는 `request_id`, `state`, `completed`이며 완료일 때만 `glb_path`, `triangle_count`, `face_type`, `revision`이 추가되며, 내장 엔진 결과에는 `project_path`도 포함된다. 면 수를 기록한 결과에는 `face_count`와 그중 사각형 면의 수인 `quad_count`가, 쿼드 결과에는 `obj_path`와 `material_path`가 있다. 재질 파일이 없거나 비어 있으면 두 경로를 모두 넣지 않는다. 재질 파일이 가리키는 PNG가 없거나 비어 있을 때도 같으며, 앱에서 OBJ를 저장할 때와 같은 기준이다. 무늬를 칠한 부품이 있으면 `texture_path`에 PNG 경로를 넣으며, 이 파일은 OBJ·MTL과 함께 옮겨야 한다. GLB는 같은 그림을 안에 담고 있다. 사용자가 앱에서 검토를 마친 결과에는 `review_stopped`가 `true`로 추가된다. 실제 작업을 완료한 기존 `Control/Draft.json`의 오류 없는 상태·삼각형 수와 비어 있지 않은 `Draft/Model.glb`를 확인한다. 내장 엔진 결과는 `Draft/Model.eidolon3d`도 확인한다. 삼각형 수는 내장 엔진이 실제로 내보낸 메시에서 계산한 값이다. 로그·오류 본문·스크립트·임의 파일 내용은 반환하지 않고 링크를 경유한 관리 결과도 거절한다.
 
 | `state` | 확인 근거 |
 | --- | --- |

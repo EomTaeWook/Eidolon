@@ -10,6 +10,8 @@ namespace Eidolon.Modeling
         private const int SmallestTexture = 256;
         private const int LargestTexture = 2048;
         private const int Padding = 4;
+        // A chart keeps its padding and up to two texels however coarse the texels become. More charts than this never fit.
+        private const int LargestChartCount = (LargestTexture / (Padding * 2 + 2)) * (LargestTexture / (Padding * 2 + 2));
 
         public static ModelingAssembly Paint(List<ModelingMesh> meshes, IReadOnlyDictionary<string, JsonObject> parts, List<string> notes, CancellationToken token)
         {
@@ -40,9 +42,14 @@ namespace Eidolon.Modeling
                 charts.Add(FindPaintedCharts(surface, texelSize, token));
             }
             List<ModelingChart> allCharts = charts.SelectMany(group => group).ToList();
+            if (allCharts.Count > LargestChartCount)
+            {
+                throw new InvalidDataException("The painted parts break into " + allCharts.Count + " separate areas, but the texture holds at most " + LargestChartCount + ". Connect their faces along shared edges or paint fewer parts.");
+            }
             int size = SmallestTexture;
             while (Pack(allCharts, texelSize, size) == false)
             {
+                token.ThrowIfCancellationRequested();
                 if (size < LargestTexture)
                 {
                     size *= 2;
@@ -79,7 +86,7 @@ namespace Eidolon.Modeling
             List<ModelingChart> charts = new() { new ModelingChart(ModelingSide.Front, new List<int>(), Vector2.Zero, Vector2.Zero) };
             foreach (ModelingChart chart in ModelingChartBuilder.Build(surface, texelSize, token))
             {
-                if (chart.Faces.Any(surface.MayHaveMark) == true)
+                if (chart.Patches.Any(surface.MayHaveMark) == true)
                 {
                     charts.Add(chart);
                 }
@@ -140,18 +147,13 @@ namespace Eidolon.Modeling
                     WriteColor(pixels, row * size + column, surface.Mesh.Color);
                 }
             }
-            foreach (int face in chart.Faces)
+            foreach (int patch in chart.Patches)
             {
-                for (int entry = 0; entry < 2; entry++)
+                foreach (int triangle in surface.Patches.GetTriangles(patch))
                 {
-                    int triangle = surface.FaceTriangles[face * 2 + entry];
-                    if (triangle < 0)
-                    {
-                        continue;
-                    }
-                    Vector2 first = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Indices[triangle]), texelSize);
-                    Vector2 second = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Indices[triangle + 1]), texelSize);
-                    Vector2 third = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Indices[triangle + 2]), texelSize);
+                    Vector2 first = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Mesh.Indices[triangle * 3]), texelSize);
+                    Vector2 second = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Mesh.Indices[triangle * 3 + 1]), texelSize);
+                    Vector2 third = FindTexel(chart, ModelingChartBuilder.Flatten(surface, chart.Side, surface.Mesh.Indices[triangle * 3 + 2]), texelSize);
                     Vector2 minimum = Vector2.Min(first, Vector2.Min(second, third));
                     Vector2 maximum = Vector2.Max(first, Vector2.Max(second, third));
                     for (int row = (int)minimum.Y; row <= (int)maximum.Y; row++)
@@ -164,12 +166,12 @@ namespace Eidolon.Modeling
                             }
                             int texel = row * size + column;
                             covered[texel] = true;
-                            WriteColor(pixels, texel, surface.FindColor(face, triangle, weights, texelSize));
+                            WriteColor(pixels, texel, surface.FindColor(patch, triangle, weights, texelSize));
                         }
                     }
                 }
             }
-            if (chart.Faces.Count > 0)
+            if (chart.Patches.Count > 0)
             {
                 SpreadEdges(chart, size, pixels, covered);
             }
@@ -240,32 +242,34 @@ namespace Eidolon.Modeling
             // Areas outside every painted chart point at the plain patch.
             List<Vector2> coordinates = new() { FindTexel(charts[0], Vector2.Zero, texelSize) / size };
             int[] textureFaces = new int[mesh.Faces.Length];
-            int[] textureIndices = new int[surface.Indices.Length];
+            int[] textureIndices = new int[mesh.Indices.Length];
             Dictionary<int, int> numbers = new();
             foreach (ModelingChart chart in charts)
             {
                 numbers.Clear();
-                foreach (int face in chart.Faces)
+                foreach (int patch in chart.Patches)
                 {
-                    for (int corner = 0; corner < 4; corner++)
+                    foreach (int face in surface.Patches.GetFaces(patch))
                     {
-                        int vertex = mesh.Faces[face * 4 + corner];
-                        if (vertex >= 0)
+                        for (int corner = 0; corner < 4; corner++)
                         {
-                            textureFaces[face * 4 + corner] = FindCoordinate(surface, chart, vertex, texelSize, size, numbers, coordinates);
+                            int vertex = mesh.Faces[face * 4 + corner];
+                            if (vertex >= 0)
+                            {
+                                textureFaces[face * 4 + corner] = FindCoordinate(surface, chart, vertex, texelSize, size, numbers, coordinates);
+                            }
                         }
                     }
-                    for (int entry = 0; entry < 6; entry++)
+                    foreach (int triangle in surface.Patches.GetTriangles(patch))
                     {
-                        int triangle = surface.FaceTriangles[face * 2 + entry / 3];
-                        if (triangle >= 0)
+                        for (int corner = triangle * 3; corner < triangle * 3 + 3; corner++)
                         {
-                            textureIndices[triangle + entry % 3] = FindCoordinate(surface, chart, surface.Indices[triangle + entry % 3], texelSize, size, numbers, coordinates);
+                            textureIndices[corner] = FindCoordinate(surface, chart, mesh.Indices[corner], texelSize, size, numbers, coordinates);
                         }
                     }
                 }
             }
-            return new ModelingMesh(mesh.Name, mesh.Color, mesh.Vertices, surface.Indices, mesh.Faces, mesh.Normals)
+            return new ModelingMesh(mesh.Name, mesh.Color, mesh.Vertices, mesh.Indices, mesh.Faces, mesh.Normals)
             {
                 Gloss = mesh.Gloss,
                 IsMetal = mesh.IsMetal,

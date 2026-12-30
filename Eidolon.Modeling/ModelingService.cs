@@ -704,7 +704,7 @@ namespace Eidolon.Modeling
             }
             if (problems != null)
             {
-                prompt.AppendLine("Your previous plan is already applied to the active scene, except for the commands listed as problems. Return only the commands that correct these problems. Do not repeat valid parts or commands. Recorded fit commands run again after the corrections.");
+                prompt.AppendLine("Your previous plan is already applied to the active scene, except for the commands listed as problems. Return only the commands that correct these problems. Do not repeat valid parts or commands. Recorded fit commands run again after the corrections. A fit command listed as a problem was discarded. Return a corrected fit command if that detail still needs one.");
                 prompt.AppendLine("Problems found by the engine (JSON data):");
                 prompt.AppendLine(JsonSerializer.Serialize(problems, PromptJsonOptions));
             }
@@ -712,6 +712,7 @@ namespace Eidolon.Modeling
             {
                 prompt.AppendLine("Review the six Accepted renders of the active scene. Compare each relevant direction to the references and the user's request. Current project images show the original before the task. Preserve everything outside the requested changes.");
                 prompt.AppendLine("Find the largest clearly visible discrepancy. Prioritize silhouette, proportions and pose, then angular contours on rounded forms, then gaps or collisions, then feature alignment, color boundaries and finish. Ignore framing, lighting differences and invisible geometry. With no reference images, address only an unfulfilled part of the explicit request.");
+                prompt.AppendLine("When a size, thickness or angle is off, estimate it as a fraction of a main dimension in the reference and in the render. Correct the whole difference in this patch instead of moving a small step toward it.");
                 prompt.AppendLine("Return a minimal patch against the active scene inventory for that discrepancy and its directly affected joints. Prefer subdivide, material and paint over a new put when the geometry can stay. If the triangle ceiling prevents a smoother main form, free triangles from small parts first. Refit details if their supporting part moves. Keep all unaffected parts intact. Return an empty operations array if there is no clear, worthwhile correction.");
                 if (buildNotes != null)
                 {

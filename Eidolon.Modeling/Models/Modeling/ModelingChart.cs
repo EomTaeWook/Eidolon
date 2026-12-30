@@ -2,13 +2,13 @@ using System.Numerics;
 
 namespace Eidolon.Modeling
 {
-    // A connected group of faces that lies flat on the texture when seen from one side.
+    // A connected group of patches that lies flat on the texture when seen from one side.
     internal class ModelingChart
     {
-        public ModelingChart(ModelingSide side, List<int> faces, Vector2 minimum, Vector2 maximum)
+        public ModelingChart(ModelingSide side, List<int> patches, Vector2 minimum, Vector2 maximum)
         {
             Side = side;
-            Faces = faces;
+            Patches = patches;
             Minimum = minimum;
             Maximum = maximum;
         }
@@ -18,7 +18,7 @@ namespace Eidolon.Modeling
             get;
         }
 
-        public List<int> Faces
+        public List<int> Patches
         {
             get;
         }
