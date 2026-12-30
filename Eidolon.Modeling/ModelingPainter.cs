@@ -74,7 +74,7 @@ namespace Eidolon.Modeling
                 meshes[meshes.IndexOf(surface.Mesh)] = AddTexture(surface, charts[index], texelSize, size);
                 foreach (string mark in surface.FindUntouchedMarks())
                 {
-                    notes.Add("On " + surface.Mesh.Name + ", " + mark + " does not reach the surface that is visible from that view.");
+                    notes.Add("On " + surface.Mesh.Name + ", " + mark + " does not reach a surface that it can color. A mark without depth colors only what is visible from its view.");
                 }
             }
             return new ModelingAssembly(meshes, new ModelingTexture(size, pixels), notes);

@@ -100,6 +100,11 @@ namespace Eidolon.Modeling
                 {
                     weakest = -SeamFacing;
                 }
+                if (mark.HasDepth == true)
+                {
+                    // The mark also colors surfaces that face away from its view.
+                    weakest = float.NegativeInfinity;
+                }
                 foreach (ModelingSide side in mark.Sides)
                 {
                     Vector2 minimum = new(float.PositiveInfinity);
@@ -174,6 +179,11 @@ namespace Eidolon.Modeling
             if (IsApart(point - new Vector2(texelSize), point + new Vector2(texelSize), mark) == true)
             {
                 return 0;
+            }
+            if (mark.HasDepth == true)
+            {
+                float overshoot = MathF.Max(mark.Depth.X - projected.Z, projected.Z - mark.Depth.Y);
+                return Math.Clamp(0.5f - MathF.Max(overshoot, mark.FindDistance(point)) / texelSize, 0, 1);
             }
             float slope = ModelingProjection.Project(side, normal).Z;
             float strength = (slope - WeakestFacing) / (FullFacing - WeakestFacing);

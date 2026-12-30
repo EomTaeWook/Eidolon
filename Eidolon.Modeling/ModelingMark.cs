@@ -14,10 +14,11 @@ namespace Eidolon.Modeling
         private readonly Vector2[] _points;
         private readonly float[] _radii;
 
-        private ModelingMark(string label, IReadOnlyList<ModelingSide> sides, Vector3 color, Vector2[] points, float[] radii)
+        private ModelingMark(string label, IReadOnlyList<ModelingSide> sides, Vector2 depth, Vector3 color, Vector2[] points, float[] radii)
         {
             Label = label;
             Sides = sides;
+            Depth = depth;
             Color = color;
             _points = points;
             _radii = radii;
@@ -43,6 +44,20 @@ namespace Eidolon.Modeling
         public IReadOnlyList<ModelingSide> Sides
         {
             get;
+        }
+
+        // The lowest and highest coordinate on the view axis. Both are zero when the mark only colors the visible surface.
+        public Vector2 Depth
+        {
+            get;
+        }
+
+        public bool HasDepth
+        {
+            get
+            {
+                return Depth.Y > Depth.X;
+            }
         }
 
         public Vector3 Color
@@ -91,11 +106,14 @@ namespace Eidolon.Modeling
                 {
                     case "left":
                         mark["view"] = "right";
+                        ReflectDepth(mark);
                         continue;
                     case "right":
                         mark["view"] = "left";
+                        ReflectDepth(mark);
                         continue;
                     case "sides":
+                        ReflectDepth(mark);
                         continue;
                 }
                 if (mark["points"] is JsonArray points)
@@ -113,6 +131,16 @@ namespace Eidolon.Modeling
                 {
                     mark["rotation"] = -mark["rotation"].GetValue<float>();
                 }
+            }
+        }
+
+        private static void ReflectDepth(JsonNode mark)
+        {
+            if (mark["depth"] is JsonArray depth)
+            {
+                float lowest = depth[0].GetValue<float>();
+                depth[0] = -depth[1].GetValue<float>();
+                depth[1] = -lowest;
             }
         }
 
@@ -172,24 +200,36 @@ namespace Eidolon.Modeling
             string kind = value["kind"].GetValue<string>();
             label += " (" + kind + ", " + view + ")";
             IReadOnlyList<ModelingSide> sides = ReadSides(view);
+            Vector2 depth = Vector2.Zero;
+            if (value["depth"] != null)
+            {
+                Vector3 range = ModelingGeometry.ReadValues(value["depth"], 2);
+                depth = new Vector2(range.X, range.Y);
+                if (depth.X >= depth.Y)
+                {
+                    throw new InvalidDataException("The depth of a mark needs its lower value first.");
+                }
+                // Such a mark is the same from both ends of the axis. Use the side whose depth equals the local coordinate.
+                sides = new[] { FindPositiveSide(sides[0]) };
+            }
             switch (kind)
             {
                 case "ellipse":
-                    return new ModelingMark(label, sides, color, ReadEllipse(value), Array.Empty<float>());
+                    return new ModelingMark(label, sides, depth, color, ReadEllipse(value), Array.Empty<float>());
                 case "fill":
                     List<Vector3> outline = ReadPoints(value, 2, true);
                     if (outline.Count < 3)
                     {
                         throw new InvalidDataException("A filled mark needs at least three distinct points.");
                     }
-                    return new ModelingMark(label, sides, color, outline.Select(point => new Vector2(point.X, point.Y)).ToArray(), Array.Empty<float>());
+                    return new ModelingMark(label, sides, depth, color, outline.Select(point => new Vector2(point.X, point.Y)).ToArray(), Array.Empty<float>());
                 case "line":
                     List<Vector3> path = ReadPoints(value, 3, false);
                     if (path.Count < 2)
                     {
                         throw new InvalidDataException("A line mark needs at least two distinct points.");
                     }
-                    return new ModelingMark(label, sides, color, path.Select(point => new Vector2(point.X, point.Y)).ToArray(), path.Select(point => MathF.Max(point.Z, 0) / 2).ToArray());
+                    return new ModelingMark(label, sides, depth, color, path.Select(point => new Vector2(point.X, point.Y)).ToArray(), path.Select(point => MathF.Max(point.Z, 0) / 2).ToArray());
                 default:
                     throw new InvalidDataException("Unknown mark kind: " + kind);
             }
@@ -215,6 +255,21 @@ namespace Eidolon.Modeling
                     return new[] { ModelingSide.Bottom };
                 default:
                     throw new InvalidDataException("Unknown mark view: " + view);
+            }
+        }
+
+        private static ModelingSide FindPositiveSide(ModelingSide side)
+        {
+            switch (side)
+            {
+                case ModelingSide.Back:
+                    return ModelingSide.Front;
+                case ModelingSide.Right:
+                    return ModelingSide.Left;
+                case ModelingSide.Bottom:
+                    return ModelingSide.Top;
+                default:
+                    return side;
             }
         }
 

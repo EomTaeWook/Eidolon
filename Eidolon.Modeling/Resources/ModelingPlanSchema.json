@@ -156,11 +156,12 @@
       "properties": {
         "kind": { "type": "string", "enum": ["fill"] },
         "view": { "$ref": "#/$defs/markView" },
+        "depth": { "anyOf": [{ "$ref": "#/$defs/place" }, { "type": "null" }] },
         "points": { "type": "array", "items": { "$ref": "#/$defs/place" }, "minItems": 3, "maxItems": 128 },
         "smooth": { "type": "boolean" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["kind", "view", "points", "smooth", "color"],
+      "required": ["kind", "view", "depth", "points", "smooth", "color"],
       "additionalProperties": false
     },
     "lineMark": {
@@ -168,11 +169,12 @@
       "properties": {
         "kind": { "type": "string", "enum": ["line"] },
         "view": { "$ref": "#/$defs/markView" },
+        "depth": { "anyOf": [{ "$ref": "#/$defs/place" }, { "type": "null" }] },
         "points": { "type": "array", "items": { "$ref": "#/$defs/vector" }, "minItems": 2, "maxItems": 128 },
         "smooth": { "type": "boolean" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["kind", "view", "points", "smooth", "color"],
+      "required": ["kind", "view", "depth", "points", "smooth", "color"],
       "additionalProperties": false
     },
     "ellipseMark": {
@@ -180,12 +182,13 @@
       "properties": {
         "kind": { "type": "string", "enum": ["ellipse"] },
         "view": { "$ref": "#/$defs/markView" },
+        "depth": { "anyOf": [{ "$ref": "#/$defs/place" }, { "type": "null" }] },
         "center": { "$ref": "#/$defs/place" },
         "size": { "$ref": "#/$defs/place" },
         "rotation": { "$ref": "#/$defs/coordinate" },
         "color": { "$ref": "#/$defs/color" }
       },
-      "required": ["kind", "view", "center", "size", "rotation", "color"],
+      "required": ["kind", "view", "depth", "center", "size", "rotation", "color"],
       "additionalProperties": false
     },
     "paint": {
